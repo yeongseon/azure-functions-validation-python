@@ -63,7 +63,7 @@ Treat the following as higher-risk ("R3") and require an explicit human maintain
 record tied to the reviewed commit, in addition to any automated review:
 
 - Workflow permissions (`permissions:` blocks, `GITHUB_TOKEN` scope, secrets usage).
-- Release/publishing configuration (`publish-pypi.yml`, `release-please.yml`, PyPI Trusted
+- Release/publishing configuration (`publish.yml`, `release-please.yml`, PyPI Trusted
   Publishing config).
 - Security-sensitive input or response filtering, or exception/error disclosure behavior
   (`adapter.py`, `errors.py`, `pipeline.py` error paths; anything touching what reaches a client
