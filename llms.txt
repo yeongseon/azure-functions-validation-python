@@ -20,6 +20,8 @@ response schemas. FastAPI-like developer experience without the web framework.
 ## Core API
 
 - `validate_http` — Main decorator for request/response validation
+- `ValidationSettings` — Immutable shared policy options; `settings.validate_http(...)`
+  builds decorators, and endpoint values (even `None`/`False`) override shared ones
 - `ResponseSpec[T]` — Frozen/slotted/keyword-only validated handler envelope with
   content, optional status_code and mapping/pair headers; no media_type.
   None overrides explicit status to 204; 204/205/304 require final None.
