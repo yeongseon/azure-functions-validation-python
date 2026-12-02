@@ -1,6 +1,13 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.18.0](https://github.com/yeongseon/azure-functions-validation-python/compare/v0.17.0...v0.18.0) (2026-12-01)
+
+
+### Features
+
+* **validation:** reuse common settings across HTTP handlers ([#712](https://github.com/yeongseon/azure-functions-validation-python/issues/712)) ([d63496c](https://github.com/yeongseon/azure-functions-validation-python/commit/d63496c0380838b202e8f89138063ae42e41aa35))
+
 ## [0.17.0](https://github.com/yeongseon/azure-functions-validation-python/compare/v0.16.0...v0.17.0) (2026-11-01)
 
 
