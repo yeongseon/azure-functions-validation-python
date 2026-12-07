@@ -19,39 +19,55 @@ and response contracts around Azure Functions HTTP handlers.
 ## High-level flow
 
 ```mermaid
-sequenceDiagram
-    participant Client as HTTP Client
-    participant AZ as Azure Functions
-    participant DEC as @validate_http
-    participant PL as pipeline.py
-    participant AD as adapter.py
-    participant ERR as errors.py
-    participant H as Handler
-
-    Client->>AZ: HTTP Request
-    AZ->>DEC: HttpRequest
-    DEC->>PL: run_pipeline(config, req)
-    PL->>AD: parse body / query / path / headers
-
-    alt validation passes
-        AD-->>PL: typed arguments
-        PL->>H: handler(req, body, query, ...)
-        H-->>PL: return value
-        PL->>AD: validate response_model (optional)
-        AD-->>PL: (content, content_type)
-        PL-->>Client: HttpResponse (200 OK)
-    else validation fails
-        AD-->>PL: ValidationError
-        PL->>ERR: format_error_response
-        ERR-->>Client: 422 Unprocessable Entity {"detail": [...]}
-    else handler error
-        H-->>PL: exception
-        PL->>ERR: format_error_response
-        ERR-->>Client: 500 Internal Server Error
-    end
+flowchart TD
+    X[Request extraction] --> V[Model validation]
+    V --> H[Invoke or await handler]
+    H --> C[Response handling]
+    C --> O[HTTP response]
+    V -->|Failure| F[Format error]
+    F --> O
 ```
 
-This flow is shared by sync and async handlers.
+This is the actual orchestration in
+[`pipeline.py`](https://github.com/yeongseon/azure-functions-validation-python/blob/main/src/azure_functions_validation/pipeline.py):
+
+1. `_prepare_invocation` resolves the request, then `_parse_inputs` delegates
+   extraction and model validation to the configured adapter in **body, query,
+   path, headers** order. Only configured sources run. Body policies run before
+   body parsing. Inputs are validated even if the handler does not declare an
+   injection parameter; matching names receive typed values.
+2. `run_pipeline` invokes a sync handler; `run_pipeline_async` awaits an async
+   handler. Both use the same input and response helpers. Validation failure
+   returns early, without running business logic.
+3. `_build_response` returns raw SDK `HttpResponse` objects unchanged. Otherwise
+   it handles a response envelope if present, validates against `response_model`
+   **when configured**, checks the final value for `None`, and then serializes.
+   Without a model, response validation is skipped and `adapter.serialize` runs;
+   with one, `adapter.serialize_response` uses the declared contract. Model
+   validation returns a validated value, **not** encoded bytes/media.
+4. The pipeline constructs an SDK response using the configured success status
+   (default 200). Final accepted `None` produces empty 204, not JSON `null`.
+   See the existing [response handling rules](usage.md#response-validation-patterns)
+   for envelope restrictions and bypass behavior.
+
+### Failure branch
+
+- Request model failures default to **422**; malformed syntax is **400**.
+  Opt-in byte and media-type policies add **413** and **415**. Cross-source
+  aggregation collects model failures, not malformed JSON or internal faults.
+- Request binding failures and adapter/response validation or serialization
+  faults are formatted as sanitized **500** responses.
+- A handler's explicit `HttpError` goes through the formatter with its declared
+  status. **Other business-handler exceptions propagate to the host/caller**;
+  this decorator is not a catch-all application exception middleware.
+- `format_error_response` owns error shaping and formatter precedence. A fixed
+  request-validation error contract can override eligible schema-error transport;
+  it does not change all errors sharing a numeric status.
+
+The flow was checked against `_prepare_invocation`, `_parse_inputs`,
+`run_pipeline`, `run_pipeline_async` and `_build_response` at source ref
+`6d433df` (Validation 0.18.0). Routing, auth and the Azure host are outside this
+pipeline; OpenAPI generation is not a request-processing step.
 
 ## Module responsibilities
 
@@ -154,7 +170,7 @@ flowchart LR
 
 ## Public API Boundary
 
-Exported symbols (via `__all__`):
+Selected exported symbols (see [API Reference](api.md) for the complete surface):
 
 - `validate_http` — decorator for HTTP request/response validation
 - `ResponseValidationError` — exception type for response model validation failures
