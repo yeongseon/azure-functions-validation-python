@@ -77,7 +77,7 @@ flowchart LR
 ## Installation
 
 ```bash
-pip install azure-functions-validation
+python -m pip install azure-functions-validation
 ```
 
 你的 Azure Functions 应用依赖还应包含：
@@ -122,6 +122,29 @@ app = func.FunctionApp()
 def create_user(req: func.HttpRequest, body: CreateUserRequest) -> CreateUserResponse:
     return CreateUserResponse(message=f"Hello {body.name}")
 ```
+
+此示例已使用已发布的 Validation 0.18.0 / Pydantic 2.14.4 / SDK 1.26.0、
+Python 3.11 和本地 `HttpRequest` 验证，但不代表 Azure 部署验证。
+`email: str` 只检查字符串类型，不检查邮箱格式。
+
+输入 `{"name": "Alice", "email": "alice@example.com"}`:
+
+```text
+200
+{"message":"Hello Alice","status":"success"}
+```
+
+输入 `{"name": "Alice"}`:
+
+```text
+422
+{"detail": [{"loc": ["body", "email"], "msg": "Field required", "type": "missing"}], "error_format_version": 1}
+```
+
+无需主机的运行步骤见[英文 Quickstart](docs/getting-started.md)。
+支持 Python 3.11–3.14 / Pydantic >=2.11,<3；
+SDK 的验证范围见[兼容性说明](docs/azure-functions-2.0-readiness.md)。
+首次运行代码和结果应与英文版核对，不要求整篇翻译行数一致。
 
 ## 状态码与受控错误
 
