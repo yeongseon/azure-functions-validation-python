@@ -29,7 +29,7 @@ Validation alone does not publish an OpenAPI document or Swagger UI.
 | `validation_error_response` | Fixed request-schema error transport/model | Opts into endpoint v2 content maps; not a universal error override. |
 
 `response_model` is **one runtime type contract**, not an OpenAPI map of
-status → media type → schema. OpenAPI's `response=` declarations belong to its
+status → media type → schema. OpenAPI's `responses=` declarations belong to its
 documentation API; they do not add runtime validation for each status here.
 Neither keyword is an alias for the other. Keep the packages' supported names.
 
