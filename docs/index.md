@@ -48,6 +48,9 @@ coercion or extra-field rejection follows another framework's defaults.
 
 ## Feature Snapshot
 
+<a id="request-validation-sources"></a>
+<a id="response-validation"></a>
+
 Read the [source-by-source guide](usage.md), then use
 [Configuration](configuration.md) and [API Reference](api.md) for detail.
 The [Architecture](architecture.md) page explains where failures leave the flow.

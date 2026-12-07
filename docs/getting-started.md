@@ -79,6 +79,8 @@ def create_user(req: func.HttpRequest, body: CreateUserRequest) -> CreateUserRes
     return CreateUserResponse(message=f"Hello {body.name}")
 ```
 
+<a id="why-this-works"></a>
+
 `body=` validates incoming JSON; `response_model=` validates and serializes the
 return value. Keep `@validate_http` immediately below `@app.route`. The request
 parameter remains worker-visible; `body` is injected by this package.
