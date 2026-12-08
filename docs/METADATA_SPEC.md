@@ -71,6 +71,16 @@ order. It neither imports Logging nor consumes its private payload structure.
   any change. When you intentionally change the schema, update the pin and
   bump the `version` field if the change is breaking.
 
+## Legacy `validation` namespace (deprecated)
+
+The decorator still writes `_azure_functions_metadata["validation"]` with the Python model
+classes next to `endpoint`. It is **deprecated** as a documentation or schema source: the
+published `azure-functions-openapi` (0.32.1) reads only `endpoint`. Its shape and key are
+unchanged for now and it is not removed in this release; there is no runtime warning. Use
+`endpoint` and check its `version`. See the
+[retirement note](design/legacy-validation-namespace-700.md) for the field-by-field
+migration table and the removal criteria.
+
 ## Payload shape (version 1)
 
 ```jsonc
