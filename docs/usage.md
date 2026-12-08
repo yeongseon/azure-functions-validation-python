@@ -1,5 +1,14 @@
 # Usage
 
+Start with [Quickstart](getting-started.md), then choose the boundary you need:
+
+- [Request body](#body-only), [query](#query-only), [path](#path-only),
+  [headers](#headers-only)
+- [Response validation and serialization](#response-validation-patterns)
+- [Custom errors](#error-handling-strategies), [custom adapters](#custom-adapters)
+- [Sync and async handlers](#sync-and-async-handlers)
+- [Pydantic behavior](pydantic-behavior.md) and [OpenAPI integration](openapi-integration.md)
+
 ## Choosing an error strategy
 
 Keep the default formatter for stable 422 JSON envelopes. Use a dictionary
@@ -80,6 +89,8 @@ strict examples, exact `422` bodies, and source-specific recommendations.
 ### Body only
 
 Use `body=Model` when your endpoint is driven only by JSON payload data.
+For required/nullable fields, inbound aliases, strictness, nested inputs and
+empty bodies, see [Pydantic behavior](pydantic-behavior.md).
 
 ```python
 @validate_http(body=CreateUserBody)
@@ -445,9 +456,21 @@ def create_user_custom(req: func.HttpRequest, body: CreateUserBody) -> dict[str,
 !!! tip "Formatter scope"
     Formatters apply per handler; there is no global registry in this package.
 
-## Async handlers
+## Custom adapters
+
+Keep the built-in adapter for Pydantic models. Use the existing
+[custom adapter guide](adapters.md) and [conformance recipe](examples/custom_adapter.md)
+only for a different model backend. An adapter is reused across invocations, so
+per-request state must not live on a shared adapter instance.
+
+## Sync and async handlers
+
+<a id="async-handlers"></a>
 
 `@validate_http` supports `async def` handlers directly.
+The earlier `def` examples are synchronous; use `async def` for a handler that
+awaits I/O. Both paths validate inputs before invoking the handler and apply the
+same response handling afterward. Async syntax does not make blocking I/O safe.
 
 ```python
 import asyncio
@@ -509,25 +532,13 @@ def test_create_user_validation_error() -> None:
 
 ## External tool integration
 
-`@validate_http` attaches metadata to the wrapper function via the ecosystem-wide
-`_azure_functions_metadata` convention attribute. External packages can discover
-Pydantic models without importing this package:
-
-```python
-meta = getattr(handler, "_azure_functions_metadata", None)
-if meta and "validation" in meta:
-    validation = meta["validation"]
-    print(validation["body"])  # Pydantic model class or None
-    print(validation["query"])  # Pydantic model class or None
-    print(validation["response_model"])  # Pydantic model class or None
-```
-
-!!! tip "Bridge integration"
-    This is the integration point used by `azure-functions-openapi`'s
-    `scan_validation_metadata()` bridge to auto-generate OpenAPI specs from
-    validation decorators. See the
-    [azure-functions-openapi docs](https://yeongseon.dev/azure-functions-python/openapi/)
-    for details.
+`@validate_http` attaches versioned `endpoint` metadata to the wrapper under
+`_azure_functions_metadata`. It does not generate an OpenAPI document itself.
+Use the [published-package OpenAPI integration walkthrough](openapi-integration.md)
+for a runnable `scan_endpoint_metadata()` handoff, the option mapping and the
+distinction between one runtime `response_model` and multi-status documentation.
+The [metadata spec](METADATA_SPEC.md) defines the emitted contract; the legacy
+`validation` namespace is not the authoritative schema payload.
 
 
 ## Common gotchas

@@ -1,205 +1,190 @@
 # Getting Started
 
-This quickstart walks you from zero to a validated Azure Functions HTTP endpoint
-in a few minutes.
-
-By the end, you will have:
-
-- request body validation with Pydantic
-- response validation with `response_model`
-- consistent error payloads for invalid input
-
-!!! tip "Who this is for"
-    This page is for teams using the Azure Functions Python v2 programming model
-    (`func.FunctionApp()` and decorators).
+Replace per-handler JSON parsing with a Pydantic request model and a validated
+response. This first run needs no Azure account, Functions host, or paid resources.
+It targets native Azure Functions Python **v2** handlers, not FastAPI/ASGI.
 
 ## Prerequisites
 
-Before starting, make sure you have:
+Use Python **3.11–3.14** and a fresh environment. Install the published package,
+not an editable checkout:
 
-1. Python 3.11 or newer.
-2. An Azure Functions Python v2 app structure.
-3. Dependencies installed:
-   - `azure-functions`
-   - `azure-functions-validation`
-   - `pydantic` v2.
+```bash
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install azure-functions-validation
+```
 
-See [Installation](installation.md) for version details.
+The package installs Azure Functions and Pydantic dependencies. No email-validation
+extra is needed: `email: str` below checks the type, **not email syntax**.
+See [Installation](installation.md) for dependency bounds.
 
-!!! warning "Model compatibility"
-    Use Pydantic v2 models (`BaseModel`).
+## Before: parsing and validation in each handler
+
+With raw Pydantic, your handler must parse JSON, catch malformed input and model
+errors separately, choose an error envelope, then serialize the response.
+Pydantic's `ValidationError` is a `ValueError` subclass, so a broad `except
+ValueError` around both parsing and model validation can misclassify errors.
+
+For comparison, after defining the models in Step 1, the manual equivalent is:
+
+```python
+from pydantic import ValidationError
+
+
+def create_user_manual(req: func.HttpRequest) -> func.HttpResponse:
+    try:
+        data = req.get_json()
+    except ValueError:
+        return func.HttpResponse("Invalid JSON", status_code=400)
+    try:
+        body = CreateUserRequest.model_validate(data)
+    except ValidationError:
+        return func.HttpResponse("Invalid user", status_code=422)
+    result = CreateUserResponse(message=f"Hello {body.name}")
+    return func.HttpResponse(result.model_dump_json(), mimetype="application/json")
+```
+
+This deliberately simple manual version uses plain-text errors; the decorated
+version below supplies the consistent JSON envelope instead.
 
 ## Step 1: Add your first validated handler
 
-Create or update `function_app.py` with this complete example:
+Save this as `function_app.py`. The decorator owns that repeated boundary work;
+the handler receives a validated model.
 
 ```python
 import azure.functions as func
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel
 
 from azure_functions_validation import validate_http
 
 
-class SignupBody(BaseModel):
-    name: str = Field(min_length=1, max_length=100)
-    email: EmailStr
+class CreateUserRequest(BaseModel):
+    name: str
+    email: str
 
 
-class SignupResponse(BaseModel):
+class CreateUserResponse(BaseModel):
     message: str
-    status: str = "created"
+    status: str = "success"
 
 
 app = func.FunctionApp()
 
 
-@app.function_name(name="signup")
-@app.route(route="signup", methods=["POST"], auth_level=func.AuthLevel.ANONYMOUS)
-@validate_http(body=SignupBody, response_model=SignupResponse)
-def signup(req: func.HttpRequest, body: SignupBody) -> SignupResponse:
-    return SignupResponse(message=f"Welcome {body.name}")
+@app.route(route="users", methods=["POST"], auth_level=func.AuthLevel.ANONYMOUS)
+@validate_http(body=CreateUserRequest, response_model=CreateUserResponse)
+def create_user(req: func.HttpRequest, body: CreateUserRequest) -> CreateUserResponse:
+    return CreateUserResponse(message=f"Hello {body.name}")
 ```
 
-### Why this works
+<a id="why-this-works"></a>
 
-- `body=SignupBody` validates incoming JSON.
-- `response_model=SignupResponse` validates output before serialization.
-- The handler receives a typed `body` object.
-
-Pydantic's plain `BaseModel` defaults use lax coercion and ignore unknown
-fields. Public JSON APIs commonly need a closed boundary instead. Read
-[Strict API boundary models](strict-models.md) for a reusable
-`ConfigDict(strict=True, extra="forbid")` base and the separate policy needed
-for query, path, and header strings.
-
-!!! note "Decorator order"
-    Place `@validate_http(...)` closest to the function definition,
-    below `@app.route(...)`.
+`body=` validates incoming JSON; `response_model=` validates and serializes the
+return value. Keep `@validate_http` immediately below `@app.route`. The request
+parameter remains worker-visible; `body` is injected by this package.
 
 ## Step 2: Run your app locally
 
-Start your Azure Functions host as you normally do for local development.
+For this first check, **invoke the registered handler locally**, without starting
+a host. Save the following beside `function_app.py` as `check_request.py`:
 
-The endpoint will be available at:
+```python
+import azure.functions as func
 
-- `POST /api/signup`
+from function_app import app
 
-## Step 3: Test with `curl` (valid request)
+handler = app.get_functions()[0].get_user_function()
+
+for payload in (
+    b'{"name": "Alice", "email": "alice@example.com"}',
+    b'{"name": "Alice"}',
+    b"not json",
+):
+    request = func.HttpRequest(
+        method="POST",
+        url="http://localhost/api/users",
+        headers={"Content-Type": "application/json"},
+        body=payload,
+    )
+    response = handler(request)
+    print(response.status_code)
+    print(response.get_body().decode())
+```
 
 ```bash
-curl -i -X POST http://localhost:7071/api/signup \
-  -H "Content-Type: application/json" \
-  -d '{"name":"Ada","email":"ada@example.com"}'
+python check_request.py
 ```
 
-Expected response:
+<a id="step-3-test-with-curl-valid-request"></a>
 
-```http
-HTTP/1.1 200 OK
-Content-Type: application/json
+## Valid request
 
-{"message":"Welcome Ada","status":"created"}
+The offline check above is the reproducible first run. Its valid request returns:
+
+```text
+200
+{"message":"Hello Alice","status":"success"}
 ```
 
-## Step 4: Test with `curl` (validation error)
+<a id="step-4-test-with-curl-validation-error"></a>
 
-Send an invalid body:
+## Invalid request
 
-```bash
-curl -i -X POST http://localhost:7071/api/signup \
-  -H "Content-Type: application/json" \
-  -d '{"name":"","email":"not-an-email"}'
+The second request omits the required `email` field. Actual output:
+
+```text
+422
+{"detail": [{"loc": ["body", "email"], "msg": "Field required", "type": "missing"}], "error_format_version": 1}
 ```
 
-Expected response:
+Malformed JSON (the third request) is distinct from a model validation failure:
 
-```http
-HTTP/1.1 422 Unprocessable Entity
-Content-Type: application/json
-
-{"detail":[...]}
+```text
+400
+{"detail": [{"loc": ["body"], "msg": "Invalid JSON", "type": "value_error"}], "error_format_version": 1}
 ```
 
-Expanded shape example:
-
-```json
-{
-  "detail": [
-    {
-      "loc": ["body", "name"],
-      "msg": "String should have at least 1 character",
-      "type": "string_too_short"
-    },
-    {
-      "loc": ["body", "email"],
-      "msg": "value is not a valid email address",
-      "type": "value_error"
-    }
-  ]
-}
-```
-
-!!! tip "Client integration"
-    Build client-side error mapping around `detail[*].loc`, `detail[*].msg`,
-    and `detail[*].type` for stable UX.
+These are real outputs from published `azure-functions-validation==0.18.0`,
+Pydantic `2.14.4`, and `azure-functions==1.26.0` on Python 3.11. JSON whitespace
+can differ between serialization paths; client code should parse JSON.
+This verifies the decorator and SDK objects, **not host indexing or deployed Azure**.
+For HTTP hosting and requests, continue to [Basic validation](examples/basic_validation.md)
+and [Deployment](deployment.md).
 
 ## Step 5: Understand status code behavior
 
-- `200`: handler returned valid output.
-- `400`: body contained malformed JSON.
-- `422`: request validation failed.
-- `500`: response validation failed or internal runtime error.
+- `200`: valid return value with the default success status.
+- `400`: malformed JSON.
+- `422`: invalid request data, including an empty configured body.
+- `500`: response validation/serialization failure, with sanitized details.
+
+Body-policy and custom error options can add other outcomes. See
+[Configuration](configuration.md), not a guessed universal status-code table.
 
 ## Optional: Customize error responses
 
-If your API has a custom error envelope, pass `error_formatter`:
-
-```python
-from typing import Any
-
-
-def my_error_formatter(exc: Exception, status_code: int) -> dict[str, Any]:
-    message = str(exc) if status_code < 500 else "Internal Server Error"
-    return {
-        "error": {
-            "code": f"VALIDATION_{status_code}",
-            "message": message,
-        }
-    }
-
-
-@validate_http(body=SignupBody, response_model=SignupResponse, error_formatter=my_error_formatter)
-def signup_custom(req: func.HttpRequest, body: SignupBody) -> SignupResponse:
-    return SignupResponse(message=f"Welcome {body.name}")
-```
+Start with the default envelope; use [Custom errors](usage.md#error-handling-strategies)
+when your client contract needs a different body, status, or media type.
 
 ## Optional: Validate query/path/headers too
 
-`validate_http` can validate more than request body:
-
-- `query=Model`
-- `path=Model`
-- `headers=Model`
-
-See [Configuration](configuration.md) for all parameters and
-[Usage](usage.md) for multi-source examples.
+The [Usage guide](usage.md) is organized by request body, query, path, headers,
+response handling, errors, adapters, and sync/async execution. These are separate
+sources, not replacements for Azure's route or authentication configuration.
 
 ## Troubleshooting checkpoints
 
-If something does not work as expected:
-
-1. Confirm the handler first positional argument is `req` (or equivalent request object).
-2. Confirm your models inherit from `pydantic.BaseModel`.
-3. Confirm `@validate_http` is closest to the function definition.
-4. Confirm JSON body is non-empty and valid.
-5. Confirm returned data matches `response_model` exactly.
-
-For deeper fixes, go to [Troubleshooting](troubleshooting.md).
+Use Pydantic v2 models, the documented decorator order, and the same environment
+for installation and invocation. An empty body is not an empty JSON object.
+Plain models allow coercion and ignore unknown fields; they are not strict API
+boundaries by default. See [Pydantic behavior](pydantic-behavior.md) and
+[Troubleshooting](troubleshooting.md).
 
 ## Next steps
 
-- Choose a boundary policy in [Strict API boundary models](strict-models.md).
-- Read [Configuration](configuration.md) to tune each parameter.
-- Read [Usage](usage.md) for advanced patterns.
-- Explore [Basic Validation Example](examples/basic_validation.md).
-- Check [API Reference](api.md) for complete signatures.
+1. [Usage](usage.md): choose the input sources your endpoint needs.
+2. [Pydantic behavior](pydantic-behavior.md): required fields, coercion and output.
+3. [OpenAPI integration](openapi-integration.md): turn metadata into documentation.
+4. [API Reference](api.md): exact public signatures.

@@ -7,7 +7,7 @@
 [![Downloads](https://static.pepy.tech/badge/azure-functions-validation/month)](https://pepy.tech/project/azure-functions-validation)
 [![Python Version](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](https://pypi.org/project/azure-functions-validation/)
 [![CI](https://github.com/yeongseon/azure-functions-validation-python/actions/workflows/ci-test.yml/badge.svg)](https://github.com/yeongseon/azure-functions-validation-python/actions/workflows/ci-test.yml)
-[![Release](https://github.com/yeongseon/azure-functions-validation-python/actions/workflows/publish-pypi.yml/badge.svg)](https://github.com/yeongseon/azure-functions-validation-python/actions/workflows/publish-pypi.yml)
+[![Release](https://github.com/yeongseon/azure-functions-validation-python/actions/workflows/publish.yml/badge.svg)](https://github.com/yeongseon/azure-functions-validation-python/actions/workflows/publish.yml)
 [![Security Scans](https://github.com/yeongseon/azure-functions-validation-python/actions/workflows/security.yml/badge.svg)](https://github.com/yeongseon/azure-functions-validation-python/actions/workflows/security.yml)
 [![codecov](https://codecov.io/gh/yeongseon/azure-functions-validation-python/branch/main/graph/badge.svg)](https://codecov.io/gh/yeongseon/azure-functions-validation-python)
 [![pre-commit](https://img.shields.io/badge/pre--commit-enabled-brightgreen?logo=pre-commit)](https://pre-commit.com/)
@@ -77,7 +77,7 @@ flowchart LR
 ## Installation
 
 ```bash
-pip install azure-functions-validation
+python -m pip install azure-functions-validation
 ```
 
 Azure Functions アプリの依存関係には次も含めてください。
@@ -122,6 +122,29 @@ app = func.FunctionApp()
 def create_user(req: func.HttpRequest, body: CreateUserRequest) -> CreateUserResponse:
     return CreateUserResponse(message=f"Hello {body.name}")
 ```
+
+この例は公開済み Validation 0.18.0 / Pydantic 2.14.4 / SDK 1.26.0、
+Python 3.11 のローカル `HttpRequest` で確認済みです。Azure デプロイの検証ではありません。
+`email: str` は文字列型を検証し、メール形式は検証しません。
+
+入力 `{"name": "Alice", "email": "alice@example.com"}`:
+
+```text
+200
+{"message":"Hello Alice","status":"success"}
+```
+
+入力 `{"name": "Alice"}`:
+
+```text
+422
+{"detail": [{"loc": ["body", "email"], "msg": "Field required", "type": "missing"}], "error_format_version": 1}
+```
+
+ホスト不要の実行手順は[英語 Quickstart](docs/getting-started.md)を参照してください。
+対応範囲は Python 3.11–3.14 / Pydantic >=2.11,<3 です。
+SDK ごとの検証範囲は[互換性ガイド](docs/azure-functions-2.0-readiness.md)を確認してください。
+初回実行コードと結果を英語版と照合し、翻訳全体の行数一致は求めません。
 
 ## ステータスコードと制御されたエラー
 

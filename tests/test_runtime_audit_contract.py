@@ -9,7 +9,7 @@ import yaml
 
 def test_publish_requires_candidate_runtime_audit_on_all_supported_interpreters() -> None:
     root = Path(__file__).resolve().parents[1]
-    workflow = yaml.safe_load((root / ".github/workflows/publish-pypi.yml").read_text())
+    workflow = yaml.safe_load((root / ".github/workflows/publish.yml").read_text())
     assert "runtime-dependency-audit" in workflow["jobs"]["publish"]["needs"]
     job = workflow["jobs"]["runtime-dependency-audit"]
     assert job["strategy"]["matrix"]["python-version"] == ["3.11", "3.12", "3.13", "3.14"]
@@ -20,7 +20,7 @@ def test_publish_requires_candidate_runtime_audit_on_all_supported_interpreters(
 def test_publish_audit_guards_run_without_project_dependencies(tmp_path: Path) -> None:
     """PR dependencies must not hide conftest imports in the tag-only audit lane."""
     root = Path(__file__).resolve().parents[1]
-    workflow = yaml.safe_load((root / ".github/workflows/publish-pypi.yml").read_text())
+    workflow = yaml.safe_load((root / ".github/workflows/publish.yml").read_text())
     steps = workflow["jobs"]["runtime-dependency-audit"]["steps"]
     guard = next(
         step["run"]
