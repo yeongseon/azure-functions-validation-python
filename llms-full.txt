@@ -2,6 +2,13 @@
 
 > Pydantic-based request/response validation for Azure Functions Python v2.
 
+Published verification baseline (2026-12-07): Validation 0.18.0 / OpenAPI 0.32.1.
+response_model declares one runtime validation/serialization type, not an OpenAPI
+status/media-type response map. Validation emits endpoint metadata; the optional
+OpenAPI consumer owns generation. Use scan_endpoint_metadata (the consumer's
+scan_validation_metadata alias is deprecated). Executed handoff:
+https://yeongseon.dev/azure-functions-python/validation/openapi-integration/
+
 ## Package Info
 
 ## Request-validation error transport
@@ -198,14 +205,15 @@ class UnsupportedMediaTypeError(Exception):
 from azure_functions_validation import ErrorFormatter
 from typing import Any
 
-ErrorFormatter = Callable[[Exception, int], dict[str, Any]]
+ErrorFormatter = Callable[[Exception, int], dict[str, Any] | ErrorResponseSpec]
 ```
 
 Type alias for custom error formatters. Called with:
 - `exception`: Original for 4xx; sanitized `InternalServerError` for 5xx by default
 - `status_code`: HTTP status code (400, 422, 500, etc.)
 
-Must return a dict representing the error response body (will be JSON-serialized).
+Return a JSON-serializable dict, or ErrorResponseSpec for eligible request-schema
+errors under the request-validation error transport rules above.
 
 ## Common Patterns
 
@@ -253,7 +261,7 @@ class SearchParams(BaseModel):
 class UserPathParams(BaseModel):
     user_id: str
 
-@app.route(route="users/<user_id>")
+@app.route(route="users/{user_id}")
 @validate_http(path=UserPathParams, query=SearchParams)
 def get_user(req: func.HttpRequest, path: UserPathParams, query: SearchParams) -> func.HttpResponse:
     # path and query are validated instances
