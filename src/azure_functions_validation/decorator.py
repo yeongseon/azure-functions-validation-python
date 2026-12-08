@@ -91,46 +91,20 @@ def validate_http(
     Returns:
         A decorator that wraps the handler with validation logic.
     """
-    error_type_adapter: TypeAdapter[Any] | None = None
-    if validation_error_response is not None:
-        if not isinstance(validation_error_response, ValidationErrorResponse):
-            raise TypeError("validation_error_response must be ValidationErrorResponse or None")
-        fixed_status = validation_status(validation_error_response.status_code)
-        fixed_media = json_media_type(validation_error_response.media_type)
-        error_model = validation_error_response.response_model
-        if error_formatter is None and (
-            fixed_media != "application/json" or error_model is not None
-        ):
-            raise ValueError("custom error media type or response_model requires error_formatter")
-        if error_model is not None:
-            error_type_adapter = TypeAdapter(error_model)
-        validation_error_response = ValidationErrorResponse(
-            status_code=fixed_status, media_type=fixed_media, response_model=error_model
-        )
-    if not isinstance(expose_internal_errors, bool):
-        raise TypeError("expose_internal_errors must be a bool")
-    if query_params is not None and not isinstance(query_params, Mapping):
-        raise TypeError("query_params must be a mapping or None")
-    declarations = dict(query_params or {})
-    if declarations and query is not None:
-        raise ValueError("query and nonempty query_params are mutually exclusive")
-    if declarations and adapter is not None and type(adapter) is not PydanticAdapter:
-        raise TypeError("query_params requires an exact PydanticAdapter instance")
-    if max_body_bytes is not None and (
-        isinstance(max_body_bytes, bool)
-        or not isinstance(max_body_bytes, int)
-        or max_body_bytes <= 0
-    ):
-        raise ValueError("max_body_bytes must be a positive integer")
-    if not isinstance(require_json_content_type, bool):
-        raise TypeError("require_json_content_type must be a bool")
-    if not isinstance(aggregate_validation_errors, bool):
-        raise TypeError("aggregate_validation_errors must be a bool")
-
-    if response_model is None and (
-        not response_by_alias or response_exclude_none or response_exclude_unset
-    ):
-        raise ValueError("response serialization options require response_model")
+    validation_error_response, error_type_adapter = _check_validation_error_response(
+        validation_error_response, error_formatter
+    )
+    declarations = _check_request_options(
+        expose_internal_errors=expose_internal_errors,
+        query=query,
+        query_params=query_params,
+        adapter=adapter,
+        max_body_bytes=max_body_bytes,
+        require_json_content_type=require_json_content_type,
+        aggregate_validation_errors=aggregate_validation_errors,
+        response_model=response_model,
+        response_serialization=(response_by_alias, response_exclude_none, response_exclude_unset),
+    )
 
     # Handle request_model shorthand
     if request_model is not None:
@@ -173,24 +147,16 @@ def validate_http(
                 stacklevel=2,
             )
 
-        for option_name, model in (
-            ("body", body),
-            ("query", query),
-            ("path", path),
-            ("headers", headers),
-            ("request_model", request_model),
-            ("response_model", response_model),
-        ):
-            legacy_module = sys.modules.get("pydantic.v1")
-            legacy_base = getattr(legacy_module, "BaseModel", None)
-            if (
-                legacy_base is not None
-                and isinstance(model, type)
-                and issubclass(model, legacy_base)
-            ):
-                raise TypeError(
-                    f"{option_name} uses a Pydantic v1 model; Pydantic v2 models are required"
-                )
+        _reject_pydantic_v1_models(
+            (
+                ("body", body),
+                ("query", query),
+                ("path", path),
+                ("headers", headers),
+                ("request_model", request_model),
+                ("response_model", response_model),
+            )
+        )
 
         is_async = inspect.iscoroutinefunction(func)
 
@@ -266,6 +232,89 @@ def validate_http(
 # ---------------------------------------------------------------------------
 # Decorator-time helpers (configuration validation, not request processing)
 # ---------------------------------------------------------------------------
+
+
+def _check_validation_error_response(
+    validation_error_response: ValidationErrorResponse | None,
+    error_formatter: ErrorFormatter | None,
+) -> tuple[ValidationErrorResponse | None, TypeAdapter[Any] | None]:
+    """Normalize the fixed validation-error declaration.
+
+    Returns the canonicalized declaration and the optional error-model adapter.
+    """
+    error_type_adapter: TypeAdapter[Any] | None = None
+    if validation_error_response is not None:
+        if not isinstance(validation_error_response, ValidationErrorResponse):
+            raise TypeError("validation_error_response must be ValidationErrorResponse or None")
+        fixed_status = validation_status(validation_error_response.status_code)
+        fixed_media = json_media_type(validation_error_response.media_type)
+        error_model = validation_error_response.response_model
+        if error_formatter is None and (
+            fixed_media != "application/json" or error_model is not None
+        ):
+            raise ValueError("custom error media type or response_model requires error_formatter")
+        if error_model is not None:
+            error_type_adapter = TypeAdapter(error_model)
+        validation_error_response = ValidationErrorResponse(
+            status_code=fixed_status, media_type=fixed_media, response_model=error_model
+        )
+    return validation_error_response, error_type_adapter
+
+
+def _check_request_options(
+    *,
+    expose_internal_errors: bool,
+    query: Any,
+    query_params: Mapping[str, Any] | None,
+    adapter: ValidationAdapter | None,
+    max_body_bytes: int | None,
+    require_json_content_type: bool,
+    aggregate_validation_errors: bool,
+    response_model: Any,
+    response_serialization: tuple[bool, bool, bool],
+) -> dict[str, Any]:
+    """Check scalar and conflicting decorator options; return ``query_params`` declarations.
+
+    ``response_serialization`` is ``(response_by_alias, response_exclude_none,
+    response_exclude_unset)``. The check order is part of the error contract.
+    """
+    response_by_alias, response_exclude_none, response_exclude_unset = response_serialization
+    if not isinstance(expose_internal_errors, bool):
+        raise TypeError("expose_internal_errors must be a bool")
+    if query_params is not None and not isinstance(query_params, Mapping):
+        raise TypeError("query_params must be a mapping or None")
+    declarations = dict(query_params or {})
+    if declarations and query is not None:
+        raise ValueError("query and nonempty query_params are mutually exclusive")
+    if declarations and adapter is not None and type(adapter) is not PydanticAdapter:
+        raise TypeError("query_params requires an exact PydanticAdapter instance")
+    if max_body_bytes is not None and (
+        isinstance(max_body_bytes, bool)
+        or not isinstance(max_body_bytes, int)
+        or max_body_bytes <= 0
+    ):
+        raise ValueError("max_body_bytes must be a positive integer")
+    if not isinstance(require_json_content_type, bool):
+        raise TypeError("require_json_content_type must be a bool")
+    if not isinstance(aggregate_validation_errors, bool):
+        raise TypeError("aggregate_validation_errors must be a bool")
+
+    if response_model is None and (
+        not response_by_alias or response_exclude_none or response_exclude_unset
+    ):
+        raise ValueError("response serialization options require response_model")
+    return declarations
+
+
+def _reject_pydantic_v1_models(options: tuple[tuple[str, Any], ...]) -> None:
+    """Raise ``TypeError`` if any ``(option_name, model)`` is a Pydantic v1 model class."""
+    for option_name, model in options:
+        legacy_module = sys.modules.get("pydantic.v1")
+        legacy_base = getattr(legacy_module, "BaseModel", None)
+        if legacy_base is not None and isinstance(model, type) and issubclass(model, legacy_base):
+            raise TypeError(
+                f"{option_name} uses a Pydantic v1 model; Pydantic v2 models are required"
+            )
 
 
 def _is_function_builder(func: Any) -> bool:
