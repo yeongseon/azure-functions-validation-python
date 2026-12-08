@@ -71,6 +71,7 @@ nav:
       - azure-functions 2.0 Readiness: azure-functions-2.0-readiness.md
       - Design Notes:
           - Optional Body (#347): design/optional-body-347.md
+          - Legacy validation namespace (#700): design/legacy-validation-namespace-700.md
   - Troubleshooting: troubleshooting.md
   - FAQ: faq.md
   - Security: security.md
