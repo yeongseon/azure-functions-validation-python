@@ -15,11 +15,13 @@ from .errors import (
     UnsupportedMediaTypeError,
 )
 from .responses import ErrorResponseSpec, ResponseSpec, ValidationErrorResponse
+from .settings import ValidationSettings
 from .testing import AdapterConformanceTests
 
 __all__ = [
     "__version__",
     "validate_http",
+    "ValidationSettings",
     "ResponseValidationError",
     "SerializationError",
     "ErrorFormatter",
@@ -38,4 +40,4 @@ __all__ = [
     "AdapterConformanceTests",
 ]
 
-__version__ = "0.17.0"
+__version__ = "0.18.0"

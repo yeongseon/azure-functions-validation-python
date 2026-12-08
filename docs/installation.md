@@ -14,9 +14,9 @@
 
 | Component | Supported Range | Notes |
 | --- | --- | --- |
-| Python | 3.11-3.14 | Project metadata declares `>=3.11,<3.15`. Azure Functions has 3.11-3.14 generally available; 3.10 reaches end of support in October 2026. |
+| Python | 3.11-3.14 | Package metadata declares `>=3.11,<3.15`; confirm availability for your Azure deployment target separately. |
 | Pydantic | v2 (`>=2.11,<3.0`) | Validation models should inherit from `pydantic.BaseModel`. |
-| `azure-functions` | Required | Use with Python v2 decorator-based `FunctionApp`. |
+| `azure-functions` | `>=1.21.0,<2` on Python <3.13; `>=1.21.0,<3` on Python >=3.13 | Published Validation 0.18.0 dependency markers; see [SDK evidence](azure-functions-2.0-readiness.md). |
 
 Compatibility expectations:
 
