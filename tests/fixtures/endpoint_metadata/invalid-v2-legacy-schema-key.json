@@ -1,0 +1,18 @@
+{
+  "fixture_format": 1,
+  "name": "invalid-v2-legacy-schema-key",
+  "source": "hand-authored",
+  "description": "Invalid: v2 responses use content, not the v1 schema key.",
+  "metadata": {
+    "endpoint": {
+      "version": 2,
+      "responses": {
+        "200": {
+          "schema": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}
