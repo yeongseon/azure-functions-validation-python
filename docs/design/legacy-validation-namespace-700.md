@@ -49,7 +49,7 @@ new, explicitly versioned namespace; none is planned.
 
 ## Decision (proposed)
 
-1. **Deprecation boundary.** The `validation` namespace is **deprecated as a documentation or
+1. **Deprecation boundary.** The `validation` namespace would be **deprecated for documentation and
    schema purposes** from this note onward. It remains written, with unchanged
    shape and `version: 1`, for now.
 2. **No runtime warning.** The payload is a passive attribute read by third parties. This package

@@ -1,0 +1,18 @@
+{
+  "fixture_format": 1,
+  "name": "invalid-response-status-key",
+  "source": "hand-authored",
+  "description": "Invalid: response keys must be HTTP status codes.",
+  "metadata": {
+    "endpoint": {
+      "version": 1,
+      "responses": {
+        "ok": {
+          "schema": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}

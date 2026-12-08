@@ -505,7 +505,7 @@ jobs:
   # Gating: this lane IS wired into `ci-required`. It was originally advisory
   # because the runtime cap stayed `<2.0.0` until 2.x was certified, and gating
   # on an uncertified runtime would have been wrong. That condition no longer
-  # holds -- pyproject now ships `azure-functions>=1.17,<3.0.0` for
+  # holds -- pyproject now ships `azure-functions>=1.21.0,<3.0.0` for
   # Python >= 3.13, so users can already install 2.x and the lane is the only
   # thing proving it works. azure-functions 2.x declares Requires-Python
   # >=3.13, so this lane pins Python 3.13.
@@ -540,9 +540,9 @@ jobs:
           pip install "azure-functions-validation[dev] @ file://$(readlink -f "$wheel")"
 
       - name: Upgrade azure-functions to the 2.x line
-        # pyproject caps azure-functions <2.0.0 until 2.x is certified on real
-        # Azure (see docs/azure-functions-2.0-readiness.md). This lane
-        # deliberately overrides that cap to PROVE the WorkerCompat surface
+        # pyproject caps azure-functions <2.0.0 on Python < 3.13, where 2.x is
+        # uninstallable (see docs/azure-functions-2.0-readiness.md). This lane
+        # forces the 2.x line explicitly to PROVE the WorkerCompat surface
         # (signature override, no leaked kwargs, no __wrapped__, unannotated
         # req, non-empty worker indexing) holds under 2.x. pip warns about the
         # intentional override; that is expected.

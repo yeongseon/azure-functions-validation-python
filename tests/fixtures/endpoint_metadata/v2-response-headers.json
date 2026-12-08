@@ -1,0 +1,32 @@
+{
+  "fixture_format": 1,
+  "name": "v2-response-headers",
+  "source": "hand-authored",
+  "description": "Schema-valid v2 response headers. This producer does not emit response headers; the fixture exercises the consumer and schema.",
+  "metadata": {
+    "endpoint": {
+      "version": 2,
+      "request_body": null,
+      "parameters": [],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "headers": {
+            "X-Request-Id": {
+              "schema": {
+                "type": "string"
+              },
+              "description": "Correlation id"
+            }
+          }
+        }
+      }
+    }
+  }
+}

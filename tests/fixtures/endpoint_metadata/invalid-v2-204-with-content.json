@@ -1,0 +1,22 @@
+{
+  "fixture_format": 1,
+  "name": "invalid-v2-204-with-content",
+  "source": "hand-authored",
+  "description": "Invalid: v2 204 responses must not carry content.",
+  "metadata": {
+    "endpoint": {
+      "version": 2,
+      "responses": {
+        "204": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

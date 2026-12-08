@@ -6,7 +6,7 @@ that happens when ``@validate_http(...)`` is applied to a function.
 """
 
 from collections.abc import Callable
-from typing import Any, TypeVar
+from typing import Any, TypeVar, cast
 
 from azure.functions import Context, HttpRequest, HttpResponse
 from pydantic import BaseModel, Field
@@ -131,53 +131,27 @@ class TestConfigurationErrors:
             def handler(*, request: HttpRequest) -> HttpResponse:
                 return HttpResponse("ok")
 
-    def test_request_param_name_conflicts_with_body_injection(self) -> None:
-        """Test ValueError when the first positional param is named 'body' and body= is set."""
+    @pytest.mark.parametrize(
+        ("source", "model", "handler"),
+        [
+            ("body", UserModel, lambda body, user: HttpResponse("ok")),
+            ("query", QueryModel, lambda query: HttpResponse("ok")),
+            ("path", PathModel, lambda path: HttpResponse("ok")),
+            ("headers", HeaderModel, lambda headers: HttpResponse("ok")),
+        ],
+        ids=["body", "query", "path", "headers"],
+    )
+    def test_request_param_name_conflicts_with_injected_parameter(
+        self, source: str, model: type[BaseModel], handler: Callable[..., HttpResponse]
+    ) -> None:
+        """The first positional param may not share a name with an injected source param."""
+        handler.__annotations__ = {source: HttpRequest}
 
         with pytest.raises(
             ValueError,
             match="conflicts with a @validate_http injected parameter of the same name",
         ):
-
-            @validate_http(body=UserModel)
-            def handler(body: HttpRequest, user: UserModel) -> HttpResponse:
-                return HttpResponse("ok")
-
-    def test_request_param_name_conflicts_with_query_injection(self) -> None:
-        """Test ValueError when the first positional param is named 'query' and query= is set."""
-
-        with pytest.raises(
-            ValueError,
-            match="conflicts with a @validate_http injected parameter of the same name",
-        ):
-
-            @validate_http(query=QueryModel)
-            def handler(query: HttpRequest) -> HttpResponse:
-                return HttpResponse("ok")
-
-    def test_request_param_name_conflicts_with_path_injection(self) -> None:
-        """Test ValueError when the first positional param is named 'path' and path= is set."""
-
-        with pytest.raises(
-            ValueError,
-            match="conflicts with a @validate_http injected parameter of the same name",
-        ):
-
-            @validate_http(path=PathModel)
-            def handler(path: HttpRequest) -> HttpResponse:
-                return HttpResponse("ok")
-
-    def test_request_param_name_conflicts_with_headers_injection(self) -> None:
-        """Test a conflict when the first positional parameter is named `headers`."""
-
-        with pytest.raises(
-            ValueError,
-            match="conflicts with a @validate_http injected parameter of the same name",
-        ):
-
-            @validate_http(headers=HeaderModel)
-            def handler(headers: HttpRequest) -> HttpResponse:
-                return HttpResponse("ok")
+            validate_http(**cast(dict[str, Any], {source: model}))(handler)
 
     def test_request_param_named_body_without_injection_is_allowed(self) -> None:
         """No error when param is named 'body' but no body= is configured."""

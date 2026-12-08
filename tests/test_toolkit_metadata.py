@@ -171,7 +171,7 @@ class TestToolkitMetadataConvention:
         assert updated["validation"]["body"] is UserModel
 
     def test_both_namespaces_survive_an_outer_wrapper(self) -> None:
-        """Transition contract: ``endpoint`` and legacy ``validation`` coexist and chain."""
+        """Smoke check: all namespaces stay visible through ``functools.wraps``."""
 
         def handler(req: HttpRequest, body: UserModel) -> dict[str, object]:
             return {"ok": True}

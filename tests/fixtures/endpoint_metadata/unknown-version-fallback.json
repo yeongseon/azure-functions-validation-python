@@ -1,0 +1,20 @@
+{
+  "fixture_format": 1,
+  "name": "unknown-version-fallback",
+  "source": "hand-authored",
+  "description": "Unknown endpoint version 3 remains observable: the consumer skips the payload instead of treating it as v1 or v2.",
+  "metadata": {
+    "endpoint": {
+      "version": 3,
+      "request_body": null,
+      "parameters": [],
+      "responses": {
+        "200": {
+          "schema": {
+            "type": "object"
+          }
+        }
+      }
+    }
+  }
+}
