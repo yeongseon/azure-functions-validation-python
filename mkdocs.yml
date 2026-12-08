@@ -7,6 +7,21 @@ edit_uri: edit/main/docs/
 
 theme:
   name: material
+  palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Switch to light mode
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to system preference
   features:
     - navigation.tabs
     - navigation.sections
@@ -20,6 +35,8 @@ nav:
       - Configuration: configuration.md
   - User Guide:
       - Usage: usage.md
+      - Pydantic Behavior: pydantic-behavior.md
+      - OpenAPI Integration: openapi-integration.md
       - Strict API Boundary Models: strict-models.md
       - Architecture: architecture.md
       - Custom Adapters: adapters.md

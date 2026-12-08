@@ -6,6 +6,8 @@
 
 - PyPI: `pip install azure-functions-validation`
 - Version: see package metadata
+- Published verification baseline: Validation 0.18.0 / OpenAPI 0.32.1 (2026-12-07).
+  Check installed versions; a GitHub tag alone does not prove a PyPI upload.
 - Python: >=3.11, <3.15
 - License: MIT
 - Docs: https://yeongseon.dev/azure-functions-python/validation/
@@ -20,6 +22,8 @@ response schemas. FastAPI-like developer experience without the web framework.
 ## Core API
 
 - `validate_http` — Main decorator for request/response validation
+- `ValidationSettings` — Immutable shared policy options; `settings.validate_http(...)`
+  builds decorators, and endpoint values (even `None`/`False`) override shared ones
 - `ResponseSpec[T]` — Frozen/slotted/keyword-only validated handler envelope with
   content, optional status_code and mapping/pair headers; no media_type.
   None overrides explicit status to 204; 204/205/304 require final None.
@@ -59,6 +63,9 @@ response schemas. FastAPI-like developer experience without the web framework.
 - Adapter instances are created once at decoration and shared concurrently;
   custom adapters must be stateless or thread-safe and should subclass
   `AdapterConformanceTests` in their test suite.
+- Runtime response_model is one validation/serialization type, not a multi-status
+  OpenAPI response map. Endpoint metadata is consumed with scan_endpoint_metadata;
+  Validation does not generate OpenAPI documents. See docs/openapi-integration.md.
 - Response enforcement: mismatches raise `ResponseValidationError` (HTTP 500)
 - Validated response serialization: `response_by_alias`,
   `response_exclude_none`, and `response_exclude_unset` require `response_model`;
