@@ -1,0 +1,11 @@
+{
+  "fixture_format": 1,
+  "name": "invalid-unsupported-version",
+  "source": "hand-authored",
+  "description": "Invalid: the schema only knows versions 1 and 2.",
+  "metadata": {
+    "endpoint": {
+      "version": 3
+    }
+  }
+}

@@ -71,6 +71,34 @@ order. It neither imports Logging nor consumes its private payload structure.
   any change. When you intentionally change the schema, update the pin and
   bump the `version` field if the change is breaking.
 
+## Replayable fixtures
+
+`tests/fixtures/endpoint_metadata/*.json` are JSON-compatible copies of
+`_azure_functions_metadata` that a consumer can copy and replay without importing
+this package. Each file records `fixture_format`, `name`, `source` and
+`description`. They are **test inputs, not a runtime dependency**: Validation keeps
+local ownership of the schema and its pinned digest, and independent package
+releases are expected. Pin a released copy (for example from the sdist or a tagged
+checkout), never a `main`-branch fetch.
+
+| Fixture | Source | Covers |
+| --- | --- | --- |
+| `v1-body-and-response` | producer | default v1 path with the 422 envelope |
+| `v2-problem-json-validation-error` | producer | opt-in v2 response `content` media types |
+| `v2-response-headers` | hand-authored | v2 `headers`; this producer does not emit them |
+| `absent-endpoint-namespace` | hand-authored | only the legacy `validation` namespace |
+| `unknown-version-fallback` | hand-authored | version 3 stays observable, not treated as v1/v2 |
+| `invalid-*` (5 files) | hand-authored | payloads the local schema must reject |
+
+Producer fixtures are compared with live decorator output in
+`tests/test_endpoint_metadata_fixtures.py`; the same file replays them through the
+published `azure-functions-openapi` bridge. Verified: `azure-functions-openapi`
+0.31.0 (minimum; 0.30.0 fails the v2 replay) through 0.32.1 (latest at the time of
+writing). The convention represents response keys `version`, `request_body`,
+`request_body_required`, `parameters` and `responses` (v1: `schema`; v2:
+`content` and `headers` per status), plus `summary`, `description`, `tags` and
+`security`.
+
 ## Payload shape (version 1)
 
 ```jsonc
