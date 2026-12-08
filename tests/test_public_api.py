@@ -33,6 +33,7 @@ class TestAPISurface:
         assert set(azure_functions_validation.__all__) == {
             "__version__",
             "validate_http",
+            "ValidationSettings",
             "ResponseValidationError",
             "SerializationError",
             "ErrorFormatter",

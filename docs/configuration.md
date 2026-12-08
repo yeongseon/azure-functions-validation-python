@@ -502,6 +502,61 @@ def create_custom(req: func.HttpRequest, body: RequestModel) -> ResultModel:
     return ResultModel(status="created")
 ```
 
+### Pattern 4: share policy across handlers
+
+Repeating the same policy options on every handler makes configuration drift.
+Put the shared options in a `ValidationSettings` and build each decorator from it:
+
+```python
+from azure_functions_validation import ValidationSettings
+
+api = ValidationSettings(
+    max_body_bytes=1_000_000,
+    aggregate_validation_errors=True,
+    error_formatter=formatter,
+)
+
+
+@api.validate_http(body=RequestModel, response_model=ResultModel)
+def create(req: func.HttpRequest, body: RequestModel) -> ResultModel:
+    return ResultModel(status="created")
+
+
+@api.validate_http(body=UploadModel, max_body_bytes=50_000_000)  # larger limit here
+def upload(req: func.HttpRequest, body: UploadModel) -> ResultModel:
+    return ResultModel(status="stored")
+
+
+@api.validate_http(body=ImportModel, max_body_bytes=None)  # no limit here
+def bulk_import(req: func.HttpRequest, body: ImportModel) -> ResultModel:
+    return ResultModel(status="queued")
+```
+
+`ValidationSettings` accepts the policy options: `adapter`, `error_formatter`,
+`validation_error_response`, `expose_internal_errors`, `status_code`, `legacy_loc`,
+`response_by_alias`, `response_exclude_none`, `response_exclude_unset`,
+`max_body_bytes`, `require_json_content_type` and `aggregate_validation_errors`.
+Per-endpoint models (`body`, `query`, `query_params`, `path`, `headers`,
+`response_model`) are passed to `api.validate_http(...)` and are rejected by
+`ValidationSettings` itself.
+
+**Precedence.** An option passed to `api.validate_http(...)` replaces the shared
+value, including an explicit `None`, `False` or `0`. An option the endpoint omits
+keeps the shared value, and an option neither side sets keeps the
+`validate_http` default. `api.with_options(...)` returns a new settings object with
+the given values replaced; the original is never modified.
+
+!!! warning "Shared response options need a response model"
+    `response_by_alias=False`, `response_exclude_none=True` and
+    `response_exclude_unset=True` require `response_model`, exactly as on
+    `validate_http`. An endpoint without a `response_model` that inherits one of
+    them raises `ValueError` at decoration time; reset it on that endpoint, for
+    example `api.validate_http(body=Model, response_exclude_none=False)`.
+
+Shared values are validated when a handler is decorated, not when the settings
+object is created. Settings are immutable and safe to share between handlers and
+modules.
+
 ## Defaults and operational behavior
 
 - `adapter` defaults to `PydanticAdapter()`.
