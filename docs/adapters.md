@@ -103,11 +103,17 @@ The adapter's `format_error` handles the remaining default `4xx` response.
 
 ## Run the conformance suite
 
+Use `azure_functions_validation.testing` as the canonical public import for
+adapter conformance helpers. The existing package-root import
+`from azure_functions_validation import AdapterConformanceTests` remains
+supported for compatibility; this documentation does not deprecate or remove it.
+No removal date is announced.
+
 The public suite has no pytest import at module import time. Pytest discovers
 its inherited `test_*` methods when you subclass it in your own test module:
 
 ```python
-from azure_functions_validation import AdapterConformanceTests
+from azure_functions_validation.testing import AdapterConformanceTests
 
 from my_package import MyAdapter
 
