@@ -34,13 +34,14 @@ nav:
       - Quickstart: getting-started.md
       - Configuration: configuration.md
   - User Guide:
-      - Usage: usage.md
+      - Basic Usage: usage.md
       - Pydantic Behavior: pydantic-behavior.md
-      - OpenAPI Integration: openapi-integration.md
       - Strict API Boundary Models: strict-models.md
-      - Architecture: architecture.md
-      - Custom Adapters: adapters.md
-      - Endpoint Metadata Spec: METADATA_SPEC.md
+      - Advanced Integrations:
+          - OpenAPI Integration: openapi-integration.md
+          - Custom Adapters: adapters.md
+          - Endpoint Metadata Spec: METADATA_SPEC.md
+          - Architecture: architecture.md
   - Deploying:
       - Choose a Plan: choose-a-plan.md
       - Deploy to Azure: deployment.md
@@ -59,19 +60,7 @@ nav:
       - CRUD API: examples/crud_api.md
       - Testing with MockHttpRequest: examples/mock_request_testing.md
   - API Reference: api.md
-  - Contributing:
-      - Development: development.md
-      - Testing: testing.md
-      - Screenshot Capture: screenshot-capture.md
-      - Release Process: release_process.md
-      - Release History: release_history.md
-      - Guidelines: contributing.md
-      - Agent Playbook: agent-playbook.md
-      - Review Evidence Policy: review-evidence-policy.md
-      - azure-functions 2.0 Readiness: azure-functions-2.0-readiness.md
-      - Design Notes:
-          - Optional Body (#347): design/optional-body-347.md
-          - Legacy validation namespace (#700): design/legacy-validation-namespace-700.md
+  - Contributing: contributing.md
   - Troubleshooting: troubleshooting.md
   - FAQ: faq.md
   - Security: security.md
