@@ -74,7 +74,8 @@ Start with [Basic validation](examples/basic_validation.md). Keep focused recipe
 for their distinct behavior: [query/path/headers](examples/query_validation.md),
 [async](examples/async_validation.md), [aggregation](examples/validation_aggregation.md),
 [custom errors](examples/custom_error_handler.md), [custom adapters](examples/custom_adapter.md),
-[body policies](examples/body_policies.md), and [response overrides](examples/response_overrides.md).
+[body policies](examples/body_policies.md), [response overrides](examples/response_overrides.md),
+and [response field aliases](examples/response_field_aliases.md).
 The Examples navigation contains the remaining advanced recipes.
 
 ## Need help?
