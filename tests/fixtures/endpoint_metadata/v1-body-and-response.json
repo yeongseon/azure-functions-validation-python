@@ -1,0 +1,81 @@
+{
+  "fixture_format": 1,
+  "name": "v1-body-and-response",
+  "source": "producer",
+  "description": "Default v1 path: body model plus response model; producer adds the 422 envelope.",
+  "metadata": {
+    "endpoint": {
+      "version": 1,
+      "request_body": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Payload",
+        "type": "object"
+      },
+      "request_body_required": true,
+      "parameters": [],
+      "responses": {
+        "200": {
+          "schema": {
+            "properties": {
+              "name": {
+                "title": "Name",
+                "type": "string"
+              }
+            },
+            "required": [
+              "name"
+            ],
+            "title": "Payload",
+            "type": "object"
+          }
+        },
+        "422": {
+          "schema": {
+            "type": "object",
+            "properties": {
+              "detail": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "loc": {
+                      "type": "array",
+                      "items": {
+                        "type": [
+                          "string",
+                          "integer"
+                        ]
+                      }
+                    },
+                    "msg": {
+                      "type": "string"
+                    },
+                    "type": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "loc",
+                    "msg",
+                    "type"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "detail"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

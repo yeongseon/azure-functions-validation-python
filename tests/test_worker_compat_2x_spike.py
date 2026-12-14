@@ -6,10 +6,11 @@ This module is **off by default**. It is:
   (``-m 'not e2e and not compat2x'``), and
 * additionally gated on the ``AZFUNC_2X_SPIKE`` environment variable,
 
-so it never runs in normal CI or in a bare ``pytest`` invocation. Its purpose is
-to be run **manually** against a candidate ``azure-functions`` 2.x build to
-verify the five worker-internal behaviors that ``WorkerCompat`` depends on (see
-``docs/azure-functions-2.0-readiness.md``) before the ``<2.0.0`` cap is lifted.
+so it never runs in a bare ``pytest`` invocation. It verifies the five
+worker-internal behaviors that ``WorkerCompat`` depends on (see
+``docs/azure-functions-2.0-readiness.md``) against an installed ``azure-functions``
+2.x build. CI runs it in the ``azure-functions 2.x compat (Py 3.13)`` job; it can
+also be run manually.
 
 Run it like::
 

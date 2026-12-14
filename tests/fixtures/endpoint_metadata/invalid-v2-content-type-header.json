@@ -1,0 +1,23 @@
+{
+  "fixture_format": 1,
+  "name": "invalid-v2-content-type-header",
+  "source": "hand-authored",
+  "description": "Invalid: v2 headers must not redefine Content-Type.",
+  "metadata": {
+    "endpoint": {
+      "version": 2,
+      "responses": {
+        "200": {
+          "content": {},
+          "headers": {
+            "Content-Type": {
+              "schema": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

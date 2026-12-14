@@ -2,6 +2,19 @@
 
 We welcome contributions to the `azure-functions-validation` project. This guide outlines the process for contributing code, documentation, and tests while maintaining the high quality standards of the project.
 
+## Contributor and maintainer reference
+
+Start here for repository work; application usage starts in the
+[Quickstart](getting-started.md).
+
+- [Development setup](development.md) and [testing](testing.md)
+- [Screenshot capture](screenshot-capture.md)
+- [Release process](release_process.md) and [release history](release_history.md)
+- [Agent playbook](agent-playbook.md) and [review evidence policy](review-evidence-policy.md)
+- [Azure Functions SDK 2.0 readiness](azure-functions-2.0-readiness.md)
+- Design notes: [optional body](design/optional-body-347.md) and
+  [legacy validation namespace](design/legacy-validation-namespace-700.md)
+
 ## Getting Started
 
 To begin contributing, follow these steps to set up your local development environment:
