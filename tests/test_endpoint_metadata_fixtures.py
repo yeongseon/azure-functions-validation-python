@@ -95,7 +95,7 @@ def test_consumer_replays_v1_default_path() -> None:
 
     assert entry is not None
     assert entry["request_body"]["properties"]["name"]["type"] == "string"
-    assert sorted(entry["response"]) == [200, 422]
+    assert sorted(entry["response"]) == [200, 400, 422]
     assert "application/json" in entry["response"][200]["content"]
 
 

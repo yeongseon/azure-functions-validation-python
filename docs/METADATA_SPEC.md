@@ -121,7 +121,8 @@ writing). The convention represents response keys `version`, `request_body`,
   ],
   "responses": {                    // status-code (string) -> response object; or null
     "200": { "schema": { /* JSON Schema */ } },  // "description" optional; producer omits it in v1
-    "422": { "schema": { /* validation-error envelope */ } } // added by this producer when request validation applies
+    "422": { "schema": { /* validation-error envelope */ } }, // added by this producer when request validation applies
+    "400": { "schema": { /* same envelope */ } } // added by this producer when a body model is configured (malformed JSON)
   } | null,
   "summary": "…",                   // optional
   "description": "…",               // optional
@@ -225,7 +226,7 @@ returns on invalid input:
 ```jsonc
 {
   "type": "object",
-  "required": ["detail"],
+  "required": ["detail", "error_format_version"],
   "properties": {
     "detail": {
       "type": "array",
@@ -238,10 +239,14 @@ returns on invalid input:
           "type": { "type": "string" }
         }
       }
-    }
+    },
+    "error_format_version": { "type": "integer", "const": 1 }
   }
 }
 ```
+
+The same envelope is documented under `"400"` when a body model is configured,
+because a syntactically malformed JSON body is rejected with `400` (not `422`).
 
 The `422` schema is **self-contained** (no `$ref`, no `$defs`). It is emitted
 independently of `response_model`: an operation with a request model but no

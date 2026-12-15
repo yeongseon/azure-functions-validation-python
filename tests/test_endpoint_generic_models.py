@@ -82,7 +82,7 @@ class TestListAnnotationReproduction:
         assert "Item" in payload["request_body"]["$defs"]
         assert payload["request_body_required"] is True
 
-        assert set(payload["responses"]) == {"200", "422"}
+        assert set(payload["responses"]) == {"200", "400", "422"}
         response_schema = payload["responses"]["200"]["schema"]
         assert response_schema["type"] == "array"
         assert response_schema["items"] == {"$ref": "#/$defs/Item"}
@@ -260,7 +260,7 @@ class TestEndToEndThroughDecorator:
 
         payload = _endpoint_of(handler)
         _validate_envelope(payload)
-        assert set(payload["responses"]) == {"201", "422"}
+        assert set(payload["responses"]) == {"201", "400", "422"}
 
     def test_decorator_emits_nullable_split_for_real_handler(self) -> None:
         @validate_http(response_model=Item | None)

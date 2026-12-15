@@ -130,7 +130,7 @@ class TestSchemaValidity:
 
         payload = _endpoint_of(handler)
         _validate(payload)
-        assert set(payload["responses"]) == {"201", "422"}
+        assert set(payload["responses"]) == {"201", "400", "422"}
 
     def test_no_models(self) -> None:
         @validate_http()
@@ -158,7 +158,7 @@ class TestValidationErrorResponse:
 
         payload = _endpoint_of(handler)
         _validate(payload)
-        assert set(payload["responses"]) == {"422"}
+        assert set(payload["responses"]) == {"400", "422"}
 
     def test_query_only_emits_422(self) -> None:
         @validate_http(query=ListQuery)
@@ -172,7 +172,7 @@ class TestValidationErrorResponse:
         def handler(req: func.HttpRequest, body: CreateUser) -> UserResponse:
             return UserResponse(id=1, name=body.name)
 
-        assert set(_endpoint_of(handler)["responses"]) == {"201", "422"}
+        assert set(_endpoint_of(handler)["responses"]) == {"201", "400", "422"}
 
     def test_response_model_only_has_no_422(self) -> None:
         @validate_http(response_model=UserResponse)
@@ -194,7 +194,7 @@ class TestValidationErrorResponse:
             return {}
 
         schema = _endpoint_of(handler)["responses"]["422"]["schema"]
-        assert schema["required"] == ["detail"]
+        assert schema["required"] == ["detail", "error_format_version"]
         item = schema["properties"]["detail"]["items"]
         assert set(item["required"]) == {"loc", "msg", "type"}
         # Self-contained: no $ref, so the $defs-if-$ref rule is a no-op.
@@ -214,6 +214,30 @@ class TestValidationErrorResponse:
         schema_b = _endpoint_of(handler_b)["responses"]["422"]["schema"]
         schema_a["properties"]["detail"]["_marker"] = True
         assert "_marker" not in schema_b["properties"]["detail"]
+
+    @pytest.mark.parametrize(
+        ("raw_body", "status"),
+        [(b'{"fullName": "x", "email": "e", "address": {"street": "s"}}', "422"), (b"{", "400")],
+    )
+    def test_documented_schema_matches_real_error_body(self, raw_body: bytes, status: str) -> None:
+        @validate_http(body=CreateUser)
+        def handler(req: func.HttpRequest, body: CreateUser) -> Any:
+            return {}
+
+        request = func.HttpRequest(
+            method="POST",
+            url="/api/users",
+            headers={"Content-Type": "application/json"},
+            body=raw_body,
+        )
+        response = handler(request)
+
+        assert str(response.status_code) == status
+        documented = _endpoint_of(handler)["responses"][status]["schema"]
+        body = json.loads(response.get_body())
+        jsonschema.validate(body, documented)
+        # jsonschema tolerates extra keys, so also require every emitted key to be documented.
+        assert set(body) == set(documented["properties"])
 
 
 # ---------------------------------------------------------------------------
@@ -446,7 +470,7 @@ def test_fixed_status_default_envelope_and_namespace_preservation() -> None:
     payload = _endpoint_of(handler)
     _validate(payload)
     schema = payload["responses"]["400"]["content"]["application/json"]["schema"]
-    assert schema["required"] == ["detail"]
+    assert schema["required"] == ["detail", "error_format_version"]
     assert getattr(handler, METADATA_ATTR)["foreign"] is foreign
     assert getattr(original, METADATA_ATTR) == {"foreign": foreign}
 
