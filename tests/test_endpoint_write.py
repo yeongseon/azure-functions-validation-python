@@ -559,6 +559,27 @@ def test_adapter_accepting_malformed_bytes_does_not_document_400() -> None:
     assert _endpoint_of(handler)["responses"] is None
 
 
+def test_lenient_adapter_with_fixed_409_documents_only_the_fixed_response() -> None:
+    from azure_functions_validation import PydanticAdapter
+
+    class Lenient(PydanticAdapter):
+        def parse_body(self, req: Any, model: Any) -> Any:
+            return CreateUser.model_construct()
+
+    @validate_http(
+        body=CreateUser,
+        adapter=Lenient(),
+        validation_error_response=ValidationErrorResponse(status_code=409),
+    )
+    def handler(req: func.HttpRequest, body: CreateUser) -> Any:
+        return {}
+
+    assert _post(handler, b"{").status_code == 200
+    payload = _endpoint_of(handler)
+    _validate(payload)
+    assert set(payload["responses"]) == {"409"}
+
+
 @pytest.mark.parametrize("custom", [False, True])
 def test_fixed_409_documents_real_malformed_json_400(custom: bool) -> None:
     options: dict[str, Any] = {}

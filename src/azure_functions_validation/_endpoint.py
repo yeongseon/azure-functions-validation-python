@@ -255,9 +255,8 @@ def build_endpoint_metadata(config: Any) -> EndpointMetadata:
     custom_formatter = getattr(config, "error_formatter", None) is not None
     # Only the built-in adapter with the default formatter has a known error body;
     # a custom adapter or formatter may reshape these errors or never raise them.
-    default_envelope = (
-        not custom_formatter and type(getattr(config, "adapter", None)) is PydanticAdapter
-    )
+    built_in_adapter = type(getattr(config, "adapter", None)) is PydanticAdapter
+    default_envelope = not custom_formatter and built_in_adapter
     if has_request_model and fixed is None and default_envelope:
         # Document the standardized validation-error contract the runtime emits
         # on invalid input, so consumers (openapi) need not hand-author it.
@@ -296,9 +295,12 @@ def build_endpoint_metadata(config: Any) -> EndpointMetadata:
                 # the pipeline always answers a plain application/json 400.
                 malformed_schema = _validation_error_schema() if default_envelope else {}
                 if code != "400":
-                    responses["400"] = {
-                        "content": {"application/json": {"schema": malformed_schema}}
-                    }
+                    # A custom adapter may accept malformed bytes, so only the
+                    # built-in adapter is known to answer this 400.
+                    if built_in_adapter:
+                        responses["400"] = {
+                            "content": {"application/json": {"schema": malformed_schema}}
+                        }
                 elif "application/json" in content:
                     previous = content["application/json"]["schema"]
                     merged = (
