@@ -226,7 +226,7 @@ returns on invalid input:
 ```jsonc
 {
   "type": "object",
-  "required": ["detail", "error_format_version"],
+  "required": ["detail"],
   "properties": {
     "detail": {
       "type": "array",
@@ -247,6 +247,15 @@ returns on invalid input:
 
 The same envelope is documented under `"400"` when a body model is configured,
 because a syntactically malformed JSON body is rejected with `400` (not `422`).
+`error_format_version` is documented as an optional property (it is always
+present in the default envelope, but is not `required` so that the published
+schema stays an additive change that needs no payload version bump). Both
+entries are inferred only for the built-in `PydanticAdapter` with the default
+formatter; a custom adapter or `error_formatter` may reshape or never raise
+these errors, so nothing is inferred for them. With a fixed
+`ValidationErrorResponse` whose status is not 400, a separate v2 `"400"`
+response is published for body endpoints (default envelope, or `{}` for an
+unknown custom shape).
 
 The `422` schema is **self-contained** (no `$ref`, no `$defs`). It is emitted
 independently of `response_model`: an operation with a request model but no

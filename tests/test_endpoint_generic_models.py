@@ -22,7 +22,7 @@ import jsonschema
 from pydantic import BaseModel, Field
 import pytest
 
-from azure_functions_validation import validate_http
+from azure_functions_validation import PydanticAdapter, validate_http
 from azure_functions_validation._endpoint import (
     ENDPOINT_NAMESPACE,
     build_endpoint_metadata,
@@ -52,6 +52,7 @@ class _Config:
         self.response_model = kw.get("response_model")
         self.response_by_alias = kw.get("response_by_alias", True)
         self.success_status_code = kw.get("success_status_code", 200)
+        self.adapter = PydanticAdapter()
 
 
 def _endpoint_of(handler: Any) -> dict[str, Any]:

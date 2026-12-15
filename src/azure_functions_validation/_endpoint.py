@@ -75,7 +75,7 @@ def _validation_error_schema() -> dict[str, Any]:
             },
             "error_format_version": {"type": "integer", "const": ERROR_FORMAT_VERSION},
         },
-        "required": ["detail", "error_format_version"],
+        "required": ["detail"],
     }
 
 
@@ -253,7 +253,12 @@ def build_endpoint_metadata(config: Any) -> EndpointMetadata:
             responses["204"] = {}
     fixed = getattr(config, "validation_error_response", None)
     custom_formatter = getattr(config, "error_formatter", None) is not None
-    if has_request_model and fixed is None and not custom_formatter:
+    # Only the built-in adapter with the default formatter has a known error body;
+    # a custom adapter or formatter may reshape these errors or never raise them.
+    default_envelope = (
+        not custom_formatter and type(getattr(config, "adapter", None)) is PydanticAdapter
+    )
+    if has_request_model and fixed is None and default_envelope:
         # Document the standardized validation-error contract the runtime emits
         # on invalid input, so consumers (openapi) need not hand-author it.
         responses[_VALIDATION_ERROR_STATUS] = {"schema": _validation_error_schema()}
@@ -281,14 +286,20 @@ def build_endpoint_metadata(config: Any) -> EndpointMetadata:
                 schema = config.error_type_adapter.json_schema(
                     by_alias=True, mode="serialization", ref_template=_REF_TEMPLATE
                 )
-            elif not custom_formatter and type(getattr(config, "adapter", None)) is PydanticAdapter:
+            elif default_envelope:
                 schema = _validation_error_schema()
             code = str(fixed.status_code)
             content = responses.setdefault(code, {"content": {}})["content"]
             content[fixed.media_type] = {"schema": schema}
-            if code == "400" and config.body is not None:
-                malformed_schema = {} if custom_formatter else _validation_error_schema()
-                if "application/json" in content:
+            if config.body is not None:
+                # A malformed JSON body is never governed by the fixed contract:
+                # the pipeline always answers a plain application/json 400.
+                malformed_schema = _validation_error_schema() if default_envelope else {}
+                if code != "400":
+                    responses["400"] = {
+                        "content": {"application/json": {"schema": malformed_schema}}
+                    }
+                elif "application/json" in content:
                     previous = content["application/json"]["schema"]
                     merged = (
                         {"anyOf": [previous, malformed_schema]}

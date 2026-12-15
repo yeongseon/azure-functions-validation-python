@@ -75,8 +75,7 @@
               }
             },
             "required": [
-              "detail",
-              "error_format_version"
+              "detail"
             ]
           }
         },
@@ -118,8 +117,7 @@
               }
             },
             "required": [
-              "detail",
-              "error_format_version"
+              "detail"
             ]
           }
         }
