@@ -2,16 +2,20 @@ VENV_DIR := .venv
 # The interpreter that creates $(VENV_DIR), which only hosts Hatch. Hatch chooses the interpreter of
 # its own default environment (Python 3.11, see [tool.hatch.envs.default] in pyproject.toml).
 PYTHON ?= python3
-PIP := $(VENV_DIR)/bin/pip
+UV ?= uv
 HATCH := $(VENV_DIR)/bin/hatch
 
-# Idempotent: the virtual environment is created only while it is missing, Hatch is installed only
-# while it is not an executable regular file (`-x` alone also accepts a directory), and pip is
-# never upgraded.
+# uv builds the bootstrap environment and installs Hatch into it. It is required only when there is
+# something to create or install, so a checkout that is already bootstrapped needs no uv.
+REQUIRE_UV = command -v "$(UV)" >/dev/null || { echo "uv is required to run bootstrap; install it from https://docs.astral.sh/uv/getting-started/installation/" >&2; exit 1; }
+
+# Idempotent: the virtual environment is created only while it is missing, and Hatch is installed
+# only while it is not an executable regular file (`-x` alone also accepts a directory). uv does not
+# put pip in the environment, and nothing upgrades or reinstalls uv.
 .PHONY: bootstrap
 bootstrap:
-	@test -d "$(VENV_DIR)" || { echo "Creating virtual environment..."; $(PYTHON) -m venv "$(VENV_DIR)"; }
-	@{ [ -f "$(HATCH)" ] && [ -x "$(HATCH)" ]; } || { echo "Installing Hatch..."; "$(PIP)" install --disable-pip-version-check --quiet hatch; }
+	@test -d "$(VENV_DIR)" || { $(REQUIRE_UV); echo "Creating virtual environment..."; "$(UV)" venv --no-python-downloads --python "$(PYTHON)" "$(VENV_DIR)"; }
+	@{ [ -f "$(HATCH)" ] && [ -x "$(HATCH)" ]; } || { $(REQUIRE_UV); echo "Installing Hatch..."; "$(UV)" pip install --quiet --python "$(VENV_DIR)/bin/python" hatch; }
 
 .PHONY: ensure-hatch
 ensure-hatch: bootstrap

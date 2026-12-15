@@ -77,9 +77,24 @@ def plan(*arguments: str) -> str:
     return result.stdout
 
 
-def installs_hatch(call: str) -> bool:
+def installs_hatch(call: str, venv: Path | str | None = None) -> bool:
+    """Whether ``call`` is a plain ``uv pip install`` of Hatch, into ``venv`` when it is given."""
     words = call.split()
-    return words[:2] == ["pip", "install"] and words[-1] == "hatch" and "--upgrade" not in words
+    if words[:3] != ["uv", "pip", "install"] or words[-1] != "hatch":
+        return False
+    if {"--upgrade", "-U", "--reinstall"} & set(words):
+        return False
+    return venv is None or f"{venv}/bin/python" in words
+
+
+def creates_venv(call: str, python: Path | str, venv: Path) -> bool:
+    """Whether ``call`` is ``uv venv`` building ``venv`` from the interpreter ``python``."""
+    words = call.split()
+    return (
+        words[:2] == ["uv", "venv"]
+        and words[-1] == str(venv)
+        and words[words.index("--python") + 1 :][:1] == [str(python)]
+    )
 
 
 @dataclass(frozen=True)
@@ -111,18 +126,24 @@ class Sandbox:
         path.chmod(0o755)
         return path
 
-    def pip(self, directory: Path) -> None:
-        """Add a ``pip`` whose ``install ... hatch`` puts a logging ``hatch`` beside it."""
+    def uv(self) -> None:
+        """Add a ``uv`` whose ``venv ... DIR`` creates ``DIR/bin`` and whose ``pip install ...
+        hatch --python DIR/bin/python`` puts a logging ``hatch`` into ``DIR/bin``."""
         template = self.tool("hatch", self.root / "templates")  # `cp` keeps its executable bit
-        install = f'for last; do :; done\n[ "$last" = hatch ] && cp {template} "${{0%/*}}/hatch"\n'
-        self.tool("pip", directory, install)
+        body = (
+            "for last; do :; done\n"
+            'case "$1" in\n'
+            '  venv) mkdir -p "$last/bin" ;;\n'
+            '  pip) [ "$last" = hatch ] || exit 0\n'
+            '       while [ $# -gt 0 ]; do [ "$1" = --python ] && python=$2; shift; done\n'
+            f'       cp {template} "${{python%/*}}/hatch" ;;\n'
+            "esac\n"
+        )
+        self.tool("uv", body=body)
 
-    def interpreter(self, name: str) -> Path:
-        """Add an interpreter whose ``-m venv DIR`` creates ``DIR`` holding that stub pip."""
-        self.pip(self.root / "templates")
-        pip = self.root / "templates" / "pip"
-        make_venv = f'[ "$1 $2" = "-m venv" ] && mkdir -p "$3/bin" && cp {pip} "$3/bin/pip"\n'
-        return self.tool(name, body=make_venv)
+    def existing_venv(self) -> None:
+        """Create the virtual environment directory, as a previous bootstrap would have."""
+        (self.venv / "bin").mkdir(parents=True)
 
     def doctor_tools(self, missing: Iterable[str] = ()) -> None:
         """Provide every tool ``make doctor`` looks for except the ``missing`` ones."""
@@ -179,16 +200,16 @@ def test_tools_and_scripts_are_inside_the_ruff_and_mypy_scope(script: str) -> No
 
 
 def test_bootstrap_runs_once_per_make_invocation() -> None:
-    assert plan("check-all").count("-m venv") == 1
+    assert len(re.findall(r'"?uv"? venv\b', plan("check-all"))) == 1
 
 
 def test_the_selected_interpreter_builds_the_virtual_environment() -> None:
-    assert "sentinel -m venv" in plan("test", "PYTHON=sentinel")
-    assert "python3 -m venv" in plan("test")
+    assert re.search(r'\bvenv\b.*--python "?sentinel"?', plan("test", "PYTHON=sentinel"))
+    assert re.search(r'\bvenv\b.*--python "?python3"?', plan("test"))
 
 
 def test_bootstrap_leaves_an_installed_hatch_alone(sandbox: Sandbox) -> None:
-    sandbox.pip(sandbox.venv / "bin")
+    sandbox.existing_venv()  # no uv on PATH: nothing to create or install, so none is needed
     sandbox.tool("hatch", sandbox.venv / "bin")
 
     result = sandbox.make("bootstrap")
@@ -197,25 +218,39 @@ def test_bootstrap_leaves_an_installed_hatch_alone(sandbox: Sandbox) -> None:
     assert sandbox.calls == []
 
 
+@pytest.mark.parametrize("state", ["no environment", "environment without Hatch"])
+def test_bootstrap_without_uv_fails_before_changing_anything(sandbox: Sandbox, state: str) -> None:
+    if state != "no environment":
+        sandbox.existing_venv()
+
+    result = sandbox.make("bootstrap")
+
+    assert result.returncode != 0
+    assert "uv is required" in result.stderr
+    assert sandbox.calls == []
+    assert not sandbox.hatch.exists()
+
+
 def test_bootstrap_installs_hatch_once_and_only_while_it_is_missing(sandbox: Sandbox) -> None:
-    sandbox.pip(sandbox.venv / "bin")
+    sandbox.uv()
+    sandbox.existing_venv()
 
     for _ in range(2):
         assert sandbox.make("bootstrap").returncode == 0
 
     (call,) = sandbox.calls  # one call across both runs
-    assert installs_hatch(call)
+    assert installs_hatch(call, sandbox.venv)
 
 
 def test_a_fresh_checkout_gets_one_venv_from_the_selected_interpreter(sandbox: Sandbox) -> None:
-    python = sandbox.interpreter("sentinel")
+    sandbox.uv()
 
-    result = sandbox.make("check-all", f"PYTHON={python}")
+    result = sandbox.make("check-all", "PYTHON=sentinel")
 
     assert result.returncode == 0, result.stderr
-    venv_call, pip_call, *hatch_calls = sandbox.calls
-    assert venv_call == f"sentinel -m venv {sandbox.venv}"
-    assert installs_hatch(pip_call)
+    venv_call, install_call, *hatch_calls = sandbox.calls
+    assert creates_venv(venv_call, "sentinel", sandbox.venv)
+    assert installs_hatch(install_call, sandbox.venv)
     assert [call for call in hatch_calls if not call.startswith("hatch run")] == []
     assert hatch_calls.count("hatch run typecheck") == 1
     assert hatch_calls.count("hatch run test") == 1
@@ -224,7 +259,8 @@ def test_a_fresh_checkout_gets_one_venv_from_the_selected_interpreter(sandbox: S
 @pytest.mark.parametrize("kind", ["directory", "non-executable file"])
 def test_only_an_executable_regular_file_counts_as_hatch(sandbox: Sandbox, kind: str) -> None:
     sandbox.doctor_tools(missing={"hatch"})
-    sandbox.pip(sandbox.venv / "bin")
+    sandbox.uv()
+    sandbox.existing_venv()
     if kind == "directory":
         sandbox.hatch.mkdir()
     else:
@@ -237,7 +273,7 @@ def test_only_an_executable_regular_file_counts_as_hatch(sandbox: Sandbox, kind:
     assert f"MISSING  {sandbox.hatch} (required)" in doctor.stdout
     assert bootstrap.returncode == 0, bootstrap.stderr
     (call,) = sandbox.calls
-    assert installs_hatch(call)
+    assert installs_hatch(call, sandbox.venv)
 
 
 @pytest.mark.parametrize("absent", [(), OPTIONAL], ids=["all tools", "optional tools absent"])
@@ -267,7 +303,8 @@ def test_doctor_fails_when_a_required_tool_is_missing(sandbox: Sandbox, tool: st
 
 
 def test_doctor_neither_installs_nor_writes(sandbox: Sandbox) -> None:
-    sandbox.pip(sandbox.venv / "bin")  # a stub pip and no Hatch: `bootstrap` would install here
+    sandbox.uv()  # a stub uv and no Hatch: `bootstrap` would install here
+    sandbox.existing_venv()
     before = sorted(sandbox.root.rglob("*"))
 
     result = sandbox.make("doctor")
