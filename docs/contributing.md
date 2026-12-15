@@ -25,7 +25,7 @@ To begin contributing, follow these steps to set up your local development envir
    git clone https://github.com/your-username/azure-functions-validation-python.git
    cd azure-functions-validation-python
    ```
-3. Set up the development environment using Hatch:
+3. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then set up the development environment using Hatch (needs a POSIX `make`: Linux, macOS or WSL 2):
    ```bash
    make install
    ```
