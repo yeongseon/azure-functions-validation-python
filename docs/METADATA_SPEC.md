@@ -121,7 +121,8 @@ writing). The convention represents response keys `version`, `request_body`,
   ],
   "responses": {                    // status-code (string) -> response object; or null
     "200": { "schema": { /* JSON Schema */ } },  // "description" optional; producer omits it in v1
-    "422": { "schema": { /* validation-error envelope */ } } // added by this producer when request validation applies
+    "422": { "schema": { /* validation-error envelope */ } }, // added by this producer when request validation applies
+    "400": { "schema": { /* same envelope */ } } // added by this producer when a body model is configured (malformed JSON)
   } | null,
   "summary": "…",                   // optional
   "description": "…",               // optional
@@ -238,10 +239,23 @@ returns on invalid input:
           "type": { "type": "string" }
         }
       }
-    }
+    },
+    "error_format_version": { "type": "integer", "const": 1 }
   }
 }
 ```
+
+The same envelope is documented under `"400"` when a body model is configured,
+because a syntactically malformed JSON body is rejected with `400` (not `422`).
+`error_format_version` is documented as an optional property (it is always
+present in the default envelope, but is not `required` so that the published
+schema stays an additive change that needs no payload version bump). Both
+entries are inferred only for the built-in `PydanticAdapter` with the default
+formatter; a custom adapter or `error_formatter` may reshape or never raise
+these errors, so nothing is inferred for them. With a fixed
+`ValidationErrorResponse` whose status is not 400, a separate v2 `"400"`
+response is published for body endpoints (default envelope, or `{}` for an
+unknown custom shape).
 
 The `422` schema is **self-contained** (no `$ref`, no `$defs`). It is emitted
 independently of `response_model`: an operation with a request model but no

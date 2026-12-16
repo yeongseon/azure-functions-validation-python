@@ -24,6 +24,7 @@ from pydantic import BaseModel, TypeAdapter
 
 from ._metadata import _merge_namespace
 from .adapter import PydanticAdapter
+from .errors import ERROR_FORMAT_VERSION
 from .schemas import _ENDPOINT_METADATA_V2, ENDPOINT_METADATA_VERSION, _contains_ref
 
 #: Namespace for this package's local endpoint payload.
@@ -38,13 +39,18 @@ _REF_TEMPLATE = "#/$defs/{model}"
 #: ``body``/``query``/``path``/``headers`` is a model).
 _VALIDATION_ERROR_STATUS = "422"
 
+#: HTTP status code for a syntactically malformed JSON request body; documented
+#: for operations that declare a body model.
+_MALFORMED_BODY_STATUS = "400"
+
 
 def _validation_error_schema() -> dict[str, Any]:
-    """Return a self-contained JSON Schema for the ``{"detail": [...]}`` envelope.
+    """Return a self-contained JSON Schema for the default error envelope.
 
-    Mirrors the runtime 422 body produced by the pipeline (see
-    ``pipeline.format_error_response``): a ``detail`` array of items with
-    ``loc`` / ``msg`` / ``type``. A fresh dict is built on every call so
+    Mirrors the runtime 4xx body produced by ``errors.format_error_response``:
+    a ``detail`` array of items with ``loc`` / ``msg`` / ``type`` plus the
+    ``error_format_version`` marker stamped on every default envelope (its value
+    comes from ``errors.ERROR_FORMAT_VERSION``). A fresh dict is built on every call so
     consumers may mutate the embedded schema freely without cross-handler
     aliasing. Contains no ``$ref``, so the ``$defs``-if-``$ref`` rule does not
     apply.
@@ -66,7 +72,8 @@ def _validation_error_schema() -> dict[str, Any]:
                     },
                     "required": ["loc", "msg", "type"],
                 },
-            }
+            },
+            "error_format_version": {"type": "integer", "const": ERROR_FORMAT_VERSION},
         },
         "required": ["detail"],
     }
@@ -246,10 +253,18 @@ def build_endpoint_metadata(config: Any) -> EndpointMetadata:
             responses["204"] = {}
     fixed = getattr(config, "validation_error_response", None)
     custom_formatter = getattr(config, "error_formatter", None) is not None
-    if has_request_model and fixed is None and not custom_formatter:
+    # Only the built-in adapter with the default formatter has a known error body;
+    # a custom adapter or formatter may reshape these errors or never raise them.
+    built_in_adapter = type(getattr(config, "adapter", None)) is PydanticAdapter
+    default_envelope = not custom_formatter and built_in_adapter
+    if has_request_model and fixed is None and default_envelope:
         # Document the standardized validation-error contract the runtime emits
         # on invalid input, so consumers (openapi) need not hand-author it.
         responses[_VALIDATION_ERROR_STATUS] = {"schema": _validation_error_schema()}
+        if request_body is not None:
+            # A syntactically malformed JSON body is rejected with 400 using the
+            # same default envelope (pipeline: MalformedRequestError -> 400).
+            responses[_MALFORMED_BODY_STATUS] = {"schema": _validation_error_schema()}
 
     version = ENDPOINT_METADATA_VERSION
     if fixed is not None:
@@ -270,14 +285,23 @@ def build_endpoint_metadata(config: Any) -> EndpointMetadata:
                 schema = config.error_type_adapter.json_schema(
                     by_alias=True, mode="serialization", ref_template=_REF_TEMPLATE
                 )
-            elif not custom_formatter and type(getattr(config, "adapter", None)) is PydanticAdapter:
+            elif default_envelope:
                 schema = _validation_error_schema()
             code = str(fixed.status_code)
             content = responses.setdefault(code, {"content": {}})["content"]
             content[fixed.media_type] = {"schema": schema}
-            if code == "400" and config.body is not None:
-                malformed_schema = {} if custom_formatter else _validation_error_schema()
-                if "application/json" in content:
+            if config.body is not None:
+                # A malformed JSON body is never governed by the fixed contract:
+                # the pipeline always answers a plain application/json 400.
+                malformed_schema = _validation_error_schema() if default_envelope else {}
+                if code != "400":
+                    # A custom adapter may accept malformed bytes, so only the
+                    # built-in adapter is known to answer this 400.
+                    if built_in_adapter:
+                        responses["400"] = {
+                            "content": {"application/json": {"schema": malformed_schema}}
+                        }
+                elif "application/json" in content:
                     previous = content["application/json"]["schema"]
                     merged = (
                         {"anyOf": [previous, malformed_schema]}
