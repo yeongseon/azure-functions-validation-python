@@ -1,6 +1,13 @@
 # Changelog
 
 All notable changes to this project will be documented in this file.
+## [0.18.1](https://github.com/yeongseon/azure-functions-validation-python/compare/v0.18.0...v0.18.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **endpoint-metadata:** document error_format_version and the malformed-JSON 400 response ([#738](https://github.com/yeongseon/azure-functions-validation-python/issues/738)) ([2e46768](https://github.com/yeongseon/azure-functions-validation-python/commit/2e4676865891bd7bcedbf4884b9060f8a2b15a92))
+
 ## [0.18.0](https://github.com/yeongseon/azure-functions-validation-python/compare/v0.17.0...v0.18.0) (2026-12-01)
 
 
