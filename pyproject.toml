@@ -55,7 +55,7 @@ dev = [
     "pytest",
     "pytest-anyio",
     "pytest-cov",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "jsonschema",
     "requests",
     "types-requests",
