@@ -15,26 +15,27 @@ Published Validation **0.18.0** and the current `pyproject.toml` declare:
 The Python package range is `>=3.11,<3.15`; Pydantic is `>=2.11,<3`.
 SDK **2.x** is not the same concept as the Functions Python **v2 programming
 model**. Native decorator-based applications can use the supported SDK 1.x line.
-The old SDK floor of 1.17 on this page was stale.
 
 ## Evidence, separated by boundary
 
-| Evidence | What it establishes | What it does not establish |
-| --- | --- | --- |
-| Published wheel metadata | Installable Python/dependency ranges above | Host or deployed behavior |
-| Service-free documentation checks, 2026-12-07 | Validation 0.18.0, SDK 1.26.0, Python 3.11: real SDK request objects, validation, serialization and OpenAPI 0.32.1 metadata consumption | SDK 2.x execution or Azure deployment |
-| Configured `ci-test.yml` test matrix | Jobs are defined for Python 3.11–3.14 | A workflow definition is not a passing run |
-| Configured wheel-based `azure-functions 2.x compat` matrix | Python 3.13/3.14 lanes install SDK `>=2,<3` and run the opt-in spike; the job participates in `ci-required` | A particular release's deployed certification |
-| Candidate host and real-Azure release gates | Separate host/runtime verification tiers, documented in [Release Process](release_process.md) | No run was dispatched or certified by this documentation change |
+Each row names the SDK, Python version, target and run it covers. Rows describe
+what the repository's workflows are configured to do; read the check results of
+the exact commit or release before treating one as a passing run.
 
-The previous page called the 2.x lane both blocking and advisory. The checked-in
-workflow includes `azure-functions-2x` in `ci-required`. Read the exact head's
-check results before treating it as passing evidence.
+| Evidence | SDK / Python / target | What it establishes | What it does not establish |
+| --- | --- | --- | --- |
+| Published wheel metadata | SDK per the table above, Python 3.11-3.14, none | Installable Python/dependency ranges | Host or deployed behavior |
+| `ci-test.yml` test matrix | resolved SDK (1.x on Python < 3.13), Python 3.11-3.14, CI runner | Service-free unit and integration tests | SDK 2.x execution on 3.11-3.12 (not installable) |
+| `ci-test.yml` job `azure-functions 2.x compat (Py 3.13)` | SDK `>=2,<3`, **Python 3.13 only**, CI runner, wheel-installed | WorkerCompat spike passes against the built wheel; the job participates in `ci-required` | Python 3.14 with SDK 2.x, any host or deployment |
+| `worker-nightly.yml` | latest pre-release `azure-functions`, Python 3.11, 3.12 and 3.14, CI runner | Early warning on upstream SDK changes (decorator and integration tests) | A release gate or deployed behavior |
+| `e2e-azure.yml` (gates PyPI in `publish.yml`) | unpinned `azure-functions` installed for Python 3.12 (resolves to 1.x), Python 3.12, real Azure Functions app, Core Tools 4.12.0 | Deployed behavior of the candidate wheel on the SDK 1.x line | SDK 2.x deployed behavior; nothing here runs Python 3.13 or 3.14 |
+| Candidate host smoke | Python 3.11 and 3.12 with a real `func` host, no cloud | Wheel installs and the host boots | Azure deployment, SDK 2.x |
 
-No new SDK 2.x or real-Azure run was executed for these docs. Real-Azure
-certification for a release needs that package's actual SDK version, Python
-version, deployment target, ref and successful run record. Do not borrow a
-sibling package's proof or infer it from dependency resolution.
+No deployed run of Validation with SDK 2.x exists. A sibling package's deployed
+proof does not certify Validation. Real-Azure certification of SDK 2.x needs this
+package's actual SDK version, Python version, deployment target, ref and a
+successful run record; do not infer it from dependency resolution. That work is
+tracked in [#724](https://github.com/yeongseon/azure-functions-validation-python/issues/724).
 
 ## Why the cap exists
 
@@ -78,10 +79,10 @@ Record the actual versions and outcome; a skipped or unrun spike is not proof.
 
 ## CI proof lane (issue #351)
 
-The configured matrix uses real Python 3.13 and 3.14 interpreters, builds the
-candidate wheel, installs SDK `>=2,<3`, clears source-path injection and runs
-the spike against the installed package. The aggregate includes its result.
-It remains separate from real-Azure release verification. Outstanding release
-evidence work is tracked in
-[#701](https://github.com/yeongseon/azure-functions-validation-python/issues/701);
-this page does not claim that unexecuted certification is complete.
+The `azure-functions 2.x compat (Py 3.13)` job is a single lane on a real
+Python 3.13 interpreter. It builds the candidate wheel, installs SDK `>=2,<3`,
+clears source-path injection and runs the spike against the installed package.
+The aggregate `ci-required` includes its result. Python 3.14 with SDK 2.x is
+allowed by the package metadata but has no dedicated lane. The lane is separate
+from real-Azure release verification; open evidence questions are tracked in
+[#724](https://github.com/yeongseon/azure-functions-validation-python/issues/724).

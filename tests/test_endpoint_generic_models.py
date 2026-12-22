@@ -22,7 +22,7 @@ import jsonschema
 from pydantic import BaseModel, Field
 import pytest
 
-from azure_functions_validation import validate_http
+from azure_functions_validation import PydanticAdapter, validate_http
 from azure_functions_validation._endpoint import (
     ENDPOINT_NAMESPACE,
     build_endpoint_metadata,
@@ -52,6 +52,7 @@ class _Config:
         self.response_model = kw.get("response_model")
         self.response_by_alias = kw.get("response_by_alias", True)
         self.success_status_code = kw.get("success_status_code", 200)
+        self.adapter = PydanticAdapter()
 
 
 def _endpoint_of(handler: Any) -> dict[str, Any]:
@@ -82,7 +83,7 @@ class TestListAnnotationReproduction:
         assert "Item" in payload["request_body"]["$defs"]
         assert payload["request_body_required"] is True
 
-        assert set(payload["responses"]) == {"200", "422"}
+        assert set(payload["responses"]) == {"200", "400", "422"}
         response_schema = payload["responses"]["200"]["schema"]
         assert response_schema["type"] == "array"
         assert response_schema["items"] == {"$ref": "#/$defs/Item"}
@@ -260,7 +261,7 @@ class TestEndToEndThroughDecorator:
 
         payload = _endpoint_of(handler)
         _validate_envelope(payload)
-        assert set(payload["responses"]) == {"201", "422"}
+        assert set(payload["responses"]) == {"201", "400", "422"}
 
     def test_decorator_emits_nullable_split_for_real_handler(self) -> None:
         @validate_http(response_model=Item | None)

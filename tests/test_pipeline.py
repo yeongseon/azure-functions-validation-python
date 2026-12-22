@@ -15,7 +15,7 @@ from decimal import Decimal
 from enum import Enum
 import json
 import logging
-from typing import TypeAlias
+from typing import Any, TypeAlias, cast
 from unittest.mock import Mock
 from uuid import UUID
 
@@ -853,50 +853,30 @@ class TestNonBodyErrorHierarchy:
 
         assert response.status_code == 422
 
-    def test_query_generic_exception_returns_500(
-        self, mock_request_factory: RequestFactory
+    @pytest.mark.parametrize(
+        ("source", "model", "request_kwargs"),
+        [
+            ("query", QueryModel, {"params": {"limit": "10"}}),
+            ("path", PathModel, {"route_params": {"user_id": "1"}}),
+            ("headers", HeaderModel, {"headers": {"authorization": "Bearer x"}}),
+        ],
+        ids=["query", "path", "headers"],
+    )
+    def test_adapter_generic_exception_returns_500(
+        self,
+        mock_request_factory: RequestFactory,
+        source: str,
+        model: type[BaseModel],
+        request_kwargs: dict[str, Any],
     ) -> None:
         adapter = Mock()
-        adapter.parse_query.side_effect = RuntimeError("query exploded")
+        getattr(adapter, f"parse_{source}").side_effect = RuntimeError(f"{source} exploded")
 
-        @validate_http(query=QueryModel, adapter=adapter)
-        def handler(req: HttpRequest, query: QueryModel) -> ResponseModel:
+        def raw(req: HttpRequest, **parsed: Any) -> ResponseModel:
             return ResponseModel(message="ok")
 
-        request = mock_request_factory(params={"limit": "10"})
-        response = handler(request)
-
-        assert response.status_code == 500
-        data = json.loads(response.get_body().decode())
-        assert data["detail"][0]["msg"] == "Internal Server Error"
-
-    def test_path_generic_exception_returns_500(self, mock_request_factory: RequestFactory) -> None:
-        adapter = Mock()
-        adapter.parse_path.side_effect = RuntimeError("path exploded")
-
-        @validate_http(path=PathModel, adapter=adapter)
-        def handler(req: HttpRequest, path: PathModel) -> ResponseModel:
-            return ResponseModel(message="ok")
-
-        request = mock_request_factory(route_params={"user_id": "1"})
-        response = handler(request)
-
-        assert response.status_code == 500
-        data = json.loads(response.get_body().decode())
-        assert data["detail"][0]["msg"] == "Internal Server Error"
-
-    def test_headers_generic_exception_returns_500(
-        self, mock_request_factory: RequestFactory
-    ) -> None:
-        adapter = Mock()
-        adapter.parse_headers.side_effect = RuntimeError("headers exploded")
-
-        @validate_http(headers=HeaderModel, adapter=adapter)
-        def handler(req: HttpRequest, headers: HeaderModel) -> ResponseModel:
-            return ResponseModel(message="ok")
-
-        request = mock_request_factory(headers={"authorization": "Bearer x"})
-        response = handler(request)
+        handler = validate_http(adapter=adapter, **cast(dict[str, Any], {source: model}))(raw)
+        response = handler(mock_request_factory(**request_kwargs))
 
         assert response.status_code == 500
         data = json.loads(response.get_body().decode())
@@ -1389,47 +1369,25 @@ class TestNoneReturn:
 class TestScalarReturn:
     """Tests for scalar return types (Issue #98)."""
 
-    def test_int_return(self, mock_request_factory: RequestFactory) -> None:
-        @validate_http()
-        def handler(req: HttpRequest) -> int:
-            return 42
-
-        request = mock_request_factory()
-        response = handler(request)
-
-        assert response.status_code == 200
-        data = json.loads(response.get_body().decode())
-        assert data == 42
-
-    def test_float_return(
-        self,
-        mock_request_factory: RequestFactory,
+    @pytest.mark.parametrize(
+        ("value", "annotation"),
+        [(42, int), (3.14, float), (True, bool)],
+        ids=["int", "float", "bool"],
+    )
+    def test_scalar_return(
+        self, mock_request_factory: RequestFactory, value: object, annotation: type
     ) -> None:
-        @validate_http()
-        def handler(req: HttpRequest) -> float:
-            return 3.14
+        def raw(req: HttpRequest) -> Any:
+            return value
 
-        request = mock_request_factory()
-        response = handler(request)
+        raw.__annotations__["return"] = annotation
+        handler = validate_http()(raw)
 
-        assert response.status_code == 200
-        data = json.loads(response.get_body().decode())
-        assert data == 3.14
-
-    def test_bool_return(
-        self,
-        mock_request_factory: RequestFactory,
-    ) -> None:
-        @validate_http()
-        def handler(req: HttpRequest) -> bool:
-            return True
-
-        request = mock_request_factory()
-        response = handler(request)
+        response = handler(mock_request_factory())
 
         assert response.status_code == 200
-        data = json.loads(response.get_body().decode())
-        assert data is True
+        assert json.loads(response.get_body().decode()) == value
+        assert type(json.loads(response.get_body().decode())) is type(value)
 
     def test_json_compatible_standard_types_in_mapping(
         self, mock_request_factory: RequestFactory
