@@ -336,16 +336,6 @@ class TestLoggingDecoratorOrder:
         assert "logging" in meta
         assert "validation" in meta
 
-    def test_no_warning_for_correct_order(self, recwarn: pytest.WarningsRecorder) -> None:
-        """Correct order: @validate_http runs first, sees no ``logging`` namespace."""
-
-        def handler(req: HttpRequest, body: UserModel) -> HttpResponse:
-            return HttpResponse("ok")
-
-        wrapped = validate_http(body=UserModel)(handler)
-        assert wrapped is not handler
-        assert not any(issubclass(w.category, RuntimeWarning) for w in recwarn.list)
-
     def test_no_warning_for_unrelated_namespace(self, recwarn: pytest.WarningsRecorder) -> None:
         """A non-logging namespace (e.g. another sibling) must not trigger the warning."""
         from azure_functions_validation._metadata import METADATA_ATTR

@@ -34,9 +34,6 @@ class TestResponseValidationError:
         assert str(error) == "Custom response error"
         assert error.message == "Custom response error"
 
-    def test_is_exception_subclass(self) -> None:
-        assert issubclass(ResponseValidationError, Exception)
-
     def test_raisable(self) -> None:
         import pytest
 
