@@ -8,7 +8,8 @@ This guide covers how to set up a local development environment, run tests, and 
 
 - **Python 3.11-3.14**
 - **Git**
-- **Hatch** (`pip install hatch`)
+- **uv** ([install](https://docs.astral.sh/uv/getting-started/installation/)); `make bootstrap` uses it to create `.venv` and install Hatch
+- **Hatch** (installed into `.venv` by `make install`)
 - **Make**
 
 ---
@@ -136,10 +137,17 @@ Use these as the **golden commands** for local validation and CI parity. Prefer 
 | `make clean` | Remove build artifacts and `test-results/` |
 | `make clean-all` | Deep clean (caches, coverage, venv) |
 
-`make install` creates `.venv` only while it is missing and installs Hatch only while `.venv/bin/hatch`
-is missing. No target upgrades pip. `PYTHON` selects the interpreter that creates `.venv` (default
-`python3`, for example `make install PYTHON=python3.12`); Hatch still chooses the interpreter of its
-default environment, Python 3.11.
+`make install` creates `.venv` with `uv venv` only while it is missing and installs Hatch with
+`uv pip` only while `.venv/bin/hatch` is missing, so a checkout that is already bootstrapped needs no
+uv and the target fails with a clear message when uv is needed but absent. uv does not add pip to
+`.venv`, does not download an interpreter, and is never upgraded by a target. `PYTHON` selects the
+interpreter that creates `.venv` (default `python3`, for example `make install PYTHON=python3.12`);
+Hatch still chooses the interpreter of its default environment, Python 3.11, and installs that
+environment's dependencies with uv (`installer = "uv"`; Hatch, Hatchling and the Make commands are
+unchanged). The Makefile needs a POSIX `make` and shell: use Linux, macOS or WSL 2.
+On native Windows PowerShell, create `.venv` with uv and run the Hatch scripts directly (see
+[CONTRIBUTING](https://github.com/yeongseon/azure-functions-validation-python/blob/main/CONTRIBUTING.md#local-development-quickstart));
+that route has not been run end to end.
 
 `make doctor` checks this repository's prerequisites and installs or writes nothing. `.venv/bin/hatch`
 (created by `make install`), `python3.11` on `PATH` and `git` are required: each prints `ok` or

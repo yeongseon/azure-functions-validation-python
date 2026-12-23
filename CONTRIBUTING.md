@@ -19,14 +19,36 @@ requires Python 3.11 because the default Hatch environment is pinned to that
 interpreter. No repository-specific services or infrastructure are required
 for the standard checks.
 
-Clone the repository, enter it, and let the Makefile create a local virtual
-environment and install Hatch:
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first. The
+Makefile uses it to create the local virtual environment and install Hatch, and
+Hatch then uses its uv installer to create the Python 3.11 development
+environment. uv does not download an interpreter here: `make bootstrap` needs a
+Python on `PATH` (set `PYTHON=python3.11` to choose one). Then clone the
+repository, enter it, and let the Makefile create a local virtual environment
+and install Hatch:
 
 ```bash
 git clone https://github.com/yeongseon/azure-functions-validation-python.git
 cd azure-functions-validation-python
 make install
 ```
+
+The Makefile needs a POSIX `make` and shell, so these commands work on Linux,
+macOS and WSL 2 (recommended on Windows; clone inside the Linux filesystem). In
+native PowerShell, `make` and `.venv/bin/hatch` are not available. Install uv,
+then create the environment and run the Hatch scripts the `make` targets wrap
+(they are defined in `pyproject.toml`) yourself:
+
+```powershell
+uv venv --no-python-downloads --python 3.11 .venv
+uv pip install --python .venv\Scripts\python.exe hatch
+.venv\Scripts\hatch.exe env create
+.venv\Scripts\hatch.exe run lint
+```
+
+The native PowerShell sequence has not been run end to end; WSL 2 is the
+supported route on Windows. Targets that call POSIX tools directly, such as
+`make host-candidate`, need WSL 2.
 
 Run the standard verification commands before opening a pull request:
 
@@ -82,7 +104,7 @@ Copilot or another tool. No specific AI review stage is required.
   practical, but local execution is a recommendation rather than a separate
   merge requirement. GitHub CI does not imply a particular runner type.
 - Review behavior, tests, compatibility, security and maintainability.
-  Oracle, Copilot and other AI review outputs are optional advisory context.
+  Oracle and other AI review outputs are optional advisory context.
 - Resolve or disposition blocking findings, respect existing coverage,
   Azure integration and release protection, and have the responsible
   maintainer make the final merge decision. Security/CI permission and

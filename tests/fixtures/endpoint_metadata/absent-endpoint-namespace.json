@@ -1,0 +1,16 @@
+{
+  "fixture_format": 1,
+  "name": "absent-endpoint-namespace",
+  "source": "hand-authored",
+  "description": "Only the legacy validation namespace is present; the consumer registers nothing.",
+  "metadata": {
+    "validation": {
+      "version": 1,
+      "body": null,
+      "query": null,
+      "path": null,
+      "headers": null,
+      "response_model": null
+    }
+  }
+}

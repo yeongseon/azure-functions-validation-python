@@ -6,6 +6,7 @@ to ensure consistent convention compliance across the ecosystem.
 
 from __future__ import annotations
 
+import functools
 from unittest.mock import Mock
 
 from azure.functions import HttpRequest
@@ -168,6 +169,25 @@ class TestToolkitMetadataConvention:
         assert updated["package_b"] == {"enabled": True}
         assert updated["validation"]["version"] == 1
         assert updated["validation"]["body"] is UserModel
+
+    def test_both_namespaces_survive_an_outer_wrapper(self) -> None:
+        """Smoke check: all namespaces stay visible through ``functools.wraps``."""
+
+        def handler(req: HttpRequest, body: UserModel) -> dict[str, object]:
+            return {"ok": True}
+
+        setattr(handler, "_azure_functions_metadata", {"logging": {"version": 1}})
+        inner = validate_http(body=UserModel)(handler)
+
+        @functools.wraps(inner)
+        def outer(*args: object, **kwargs: object) -> object:
+            return inner(*args, **kwargs)
+
+        meta = getattr(outer, _TOOLKIT_META_ATTR)
+        assert set(meta) == {"logging", "validation", "endpoint"}
+        assert meta["logging"] == {"version": 1}
+        assert meta["validation"]["version"] == 1
+        assert meta["endpoint"]["version"] == 1
 
     def test_async_handler_has_metadata(self) -> None:
         @validate_http(body=UserModel)
