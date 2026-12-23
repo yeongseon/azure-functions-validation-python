@@ -9,18 +9,18 @@
 > verified in this repository (see "Rollout" below).
 
 This repository runs with zero required native GitHub approvals (#631) because the sole
-maintainer cannot approve their own PR. Independent review still happens — Copilot code review,
-or a human — but prior to this policy nothing recorded *who* reviewed *which commit*, *what* was
-found, or whether findings were resolved before merge. This document defines that evidence
-record. It does **not** reopen #403 (zero native approvals stands) and does **not** replace CI.
+maintainer cannot approve their own PR. Independent review is still done by a human, but prior
+to this policy nothing recorded *who* reviewed *which commit*, *what* was found, or whether
+findings were resolved before merge. This document defines that evidence record. It does
+**not** reopen #403 (zero native approvals stands) and does **not** replace CI.
 
 ## Roles
 
 - **Implementer** — the person or agent that authored the change (may be the maintainer).
-- **Independent reviewer** — a review source distinct from the implementer: GitHub Copilot code
-  review, or a human maintainer/contributor who did not author the diff. A review is only
-  independent evidence if it evaluates the PR's current head commit; a thread opened against an
-  earlier commit is stale once the diff changes (see "SHA binding" below).
+- **Independent reviewer** — a human maintainer or contributor who did not author the diff.
+  Agents do not request GitHub Copilot review. A review is only independent evidence if it
+  evaluates the PR's current head commit; a thread opened against an earlier commit is stale
+  once the diff changes (see "SHA binding" below).
 
 Implementer-managed helper reviews (e.g. an agent re-running its own linter and calling the
 result a "review") are supplemental context, not independent review evidence.
@@ -89,12 +89,12 @@ exceptions in PR history rather than being recorded as if a review had occurred:
   pinned SHA matches its claimed tag (see AGENTS.md). This human check *is* the review evidence —
   record the SHA/tag comparison performed.
 - **Forks**: external PRs are reviewed by a maintainer before merge (AGENTS.md). Routine PRs
-  use the concise record above; no tool-availability report or empty review field is needed.
-  R3 changes still require the reviewed commit and explicit human maintainer authorization.
-- **Reviewer outages / emergencies**: use human review when an automated reviewer cannot
-  review the change. For routine PRs, record substantive findings and actual validation, not
-  tool-availability logs. R3 review and explicit human maintainer authorization remain required;
-  an outage never waives them or any required CI check.
+  use the concise record above; no tool-availability report or empty review field is needed. R3
+  changes still require the reviewed commit and explicit human maintainer authorization.
+- **Reviewer outages / emergencies**: use human review when an automated reviewer cannot review
+  the change. For routine PRs, record substantive findings and actual validation, not
+  tool-availability logs. R3 review and explicit human maintainer authorization remain
+  required; an outage never waives them or any required CI check.
 
 ## Provenance pitfalls (do not accept as evidence)
 
