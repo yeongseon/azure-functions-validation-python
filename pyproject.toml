@@ -45,7 +45,7 @@ Issues = "https://github.com/yeongseon/azure-functions-validation-python/issues"
 
 [project.optional-dependencies]
 dev = [
-    "azure-functions-openapi>=0.25,<1",
+    "azure-functions-openapi>=0.31,<1",
     "bandit==1.9.4",
     "build",
     "coverage",
@@ -55,7 +55,7 @@ dev = [
     "pytest",
     "pytest-anyio",
     "pytest-cov",
-    "ruff==0.17.6",
+    "ruff==0.17.7",
     "jsonschema",
     "requests",
     "types-requests",
@@ -101,6 +101,7 @@ url = "https://upload.pypi.org/legacy/"
 url = "https://test.pypi.org/legacy/"
 
 [tool.hatch.envs.default]
+installer = "uv"
 python = "3.11"
 features = ["dev", "docs"]
 

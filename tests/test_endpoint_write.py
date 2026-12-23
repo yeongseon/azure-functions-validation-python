@@ -130,7 +130,7 @@ class TestSchemaValidity:
 
         payload = _endpoint_of(handler)
         _validate(payload)
-        assert set(payload["responses"]) == {"201", "422"}
+        assert set(payload["responses"]) == {"201", "400", "422"}
 
     def test_no_models(self) -> None:
         @validate_http()
@@ -158,7 +158,7 @@ class TestValidationErrorResponse:
 
         payload = _endpoint_of(handler)
         _validate(payload)
-        assert set(payload["responses"]) == {"422"}
+        assert set(payload["responses"]) == {"400", "422"}
 
     def test_query_only_emits_422(self) -> None:
         @validate_http(query=ListQuery)
@@ -172,7 +172,7 @@ class TestValidationErrorResponse:
         def handler(req: func.HttpRequest, body: CreateUser) -> UserResponse:
             return UserResponse(id=1, name=body.name)
 
-        assert set(_endpoint_of(handler)["responses"]) == {"201", "422"}
+        assert set(_endpoint_of(handler)["responses"]) == {"201", "400", "422"}
 
     def test_response_model_only_has_no_422(self) -> None:
         @validate_http(response_model=UserResponse)
@@ -195,6 +195,7 @@ class TestValidationErrorResponse:
 
         schema = _endpoint_of(handler)["responses"]["422"]["schema"]
         assert schema["required"] == ["detail"]
+        assert schema["properties"]["error_format_version"]["const"] == 1
         item = schema["properties"]["detail"]["items"]
         assert set(item["required"]) == {"loc", "msg", "type"}
         # Self-contained: no $ref, so the $defs-if-$ref rule is a no-op.
@@ -214,6 +215,30 @@ class TestValidationErrorResponse:
         schema_b = _endpoint_of(handler_b)["responses"]["422"]["schema"]
         schema_a["properties"]["detail"]["_marker"] = True
         assert "_marker" not in schema_b["properties"]["detail"]
+
+    @pytest.mark.parametrize(
+        ("raw_body", "status"),
+        [(b'{"fullName": "x", "email": "e", "address": {"street": "s"}}', "422"), (b"{", "400")],
+    )
+    def test_documented_schema_matches_real_error_body(self, raw_body: bytes, status: str) -> None:
+        @validate_http(body=CreateUser)
+        def handler(req: func.HttpRequest, body: CreateUser) -> Any:
+            return {}
+
+        request = func.HttpRequest(
+            method="POST",
+            url="/api/users",
+            headers={"Content-Type": "application/json"},
+            body=raw_body,
+        )
+        response = handler(request)
+
+        assert str(response.status_code) == status
+        documented = _endpoint_of(handler)["responses"][status]["schema"]
+        body = json.loads(response.get_body())
+        jsonschema.validate(body, documented)
+        # jsonschema tolerates extra keys, so also require every emitted key to be documented.
+        assert set(body) == set(documented["properties"])
 
 
 # ---------------------------------------------------------------------------
@@ -490,3 +515,94 @@ def test_fixed_unknown_adapter_shape_is_not_standard_envelope() -> None:
         pass
 
     assert _endpoint_of(handler)["responses"]["409"]["content"]["application/json"]["schema"] == {}
+
+
+def _post(handler: Any, raw_body: bytes) -> func.HttpResponse:
+    request = func.HttpRequest(
+        method="POST",
+        url="/api/users",
+        headers={"Content-Type": "application/json"},
+        body=raw_body,
+    )
+    return cast("func.HttpResponse", handler(request))
+
+
+def test_custom_adapter_error_shape_is_not_documented_as_default_envelope() -> None:
+    from azure_functions_validation import PydanticAdapter
+
+    class Custom(PydanticAdapter):
+        def format_error(self, exc: Exception) -> dict[str, Any]:
+            return {"problem": str(exc)}
+
+    @validate_http(body=CreateUser, adapter=Custom())
+    def handler(req: func.HttpRequest, body: CreateUser) -> Any:
+        return {}
+
+    response = _post(handler, b"{")
+    assert response.status_code == 400
+    assert "detail" not in json.loads(response.get_body())
+    assert _endpoint_of(handler)["responses"] is None
+
+
+def test_adapter_accepting_malformed_bytes_does_not_document_400() -> None:
+    from azure_functions_validation import PydanticAdapter
+
+    class Lenient(PydanticAdapter):
+        def parse_body(self, req: Any, model: Any) -> Any:
+            return CreateUser.model_construct()
+
+    @validate_http(body=CreateUser, adapter=Lenient())
+    def handler(req: func.HttpRequest, body: CreateUser) -> Any:
+        return {}
+
+    assert _post(handler, b"{").status_code == 200
+    assert _endpoint_of(handler)["responses"] is None
+
+
+def test_lenient_adapter_with_fixed_409_documents_only_the_fixed_response() -> None:
+    from azure_functions_validation import PydanticAdapter
+
+    class Lenient(PydanticAdapter):
+        def parse_body(self, req: Any, model: Any) -> Any:
+            return CreateUser.model_construct()
+
+    @validate_http(
+        body=CreateUser,
+        adapter=Lenient(),
+        validation_error_response=ValidationErrorResponse(status_code=409),
+    )
+    def handler(req: func.HttpRequest, body: CreateUser) -> Any:
+        return {}
+
+    assert _post(handler, b"{").status_code == 200
+    payload = _endpoint_of(handler)
+    _validate(payload)
+    assert set(payload["responses"]) == {"409"}
+
+
+@pytest.mark.parametrize("custom", [False, True])
+def test_fixed_409_documents_real_malformed_json_400(custom: bool) -> None:
+    options: dict[str, Any] = {}
+    if custom:
+        options["error_formatter"] = lambda exc, status: {"custom": True}
+
+    @validate_http(
+        body=CreateUser,
+        validation_error_response=ValidationErrorResponse(status_code=409),
+        **options,
+    )
+    def handler(req: func.HttpRequest, body: CreateUser) -> Any:
+        return {}
+
+    response = _post(handler, b"{")
+    assert response.status_code == 400
+    payload = _endpoint_of(handler)
+    _validate(payload)
+    assert "409" in payload["responses"]
+    documented = payload["responses"]["400"]["content"]["application/json"]["schema"]
+    body = json.loads(response.get_body())
+    if custom:
+        assert documented == {}
+    else:
+        jsonschema.validate(body, documented)
+        assert set(body) == set(documented["properties"])

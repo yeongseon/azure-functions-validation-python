@@ -996,20 +996,17 @@ class TestValidateResponseWithTypeAdapter:
 class TestSerializeBroaderTypes:
     """Tests for broader return type support in serialize (Issue #98)."""
 
-    def test_serialize_int(self, adapter: PydanticAdapter) -> None:
-        content, content_type = adapter.serialize(42)
+    @pytest.mark.parametrize(
+        ("value", "expected"),
+        [(42, "42"), (3.14, "3.14"), (True, "true")],
+        ids=["int", "float", "bool"],
+    )
+    def test_serialize_scalar(
+        self, adapter: PydanticAdapter, value: int | float | bool, expected: str
+    ) -> None:
+        content, content_type = adapter.serialize(value)
         assert content_type == "application/json"
-        assert content == "42"
-
-    def test_serialize_float(self, adapter: PydanticAdapter) -> None:
-        content, content_type = adapter.serialize(3.14)
-        assert content_type == "application/json"
-        assert content == "3.14"
-
-    def test_serialize_bool(self, adapter: PydanticAdapter) -> None:
-        content, content_type = adapter.serialize(True)
-        assert content_type == "application/json"
-        assert content == "true"
+        assert content == expected
 
     def test_serialize_dataclass(self, adapter: PydanticAdapter) -> None:
         import dataclasses

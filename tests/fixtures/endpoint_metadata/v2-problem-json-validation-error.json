@@ -1,0 +1,57 @@
+{
+  "fixture_format": 1,
+  "name": "v2-problem-json-validation-error",
+  "source": "producer",
+  "description": "Opt-in v2: a fixed 400 validation-error response with application/problem+json media type.",
+  "metadata": {
+    "endpoint": {
+      "version": 2,
+      "request_body": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Payload",
+        "type": "object"
+      },
+      "request_body_required": true,
+      "parameters": [],
+      "responses": {
+        "200": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "name": {
+                    "title": "Name",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          }
+        },
+        "400": {
+          "content": {
+            "application/problem+json": {
+              "schema": {}
+            },
+            "application/json": {
+              "schema": {}
+            }
+          }
+        }
+      }
+    }
+  }
+}
