@@ -50,5 +50,5 @@ def test_response_faults_preserve_formatter_status_and_logging(
     assert (captured[0][0] is original) == expose
     errors = [record for record in caplog.records if record.exc_info]
     assert len(errors) == 1
-    assert errors[0].exc_info is not None
+    assert errors[0].exc_info
     assert errors[0].exc_info[1] is original
