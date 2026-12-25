@@ -181,7 +181,7 @@ class TestFormatErrorResponse:
 
         records = [record for record in caplog.records if record.exc_info is not None]
         assert len(records) == 1
-        assert records[0].exc_info is not None
+        assert records[0].exc_info
         assert records[0].exc_info[1] is original
 
     def test_formatter_exception_returns_sanitized_500(
