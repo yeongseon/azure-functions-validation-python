@@ -36,6 +36,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       tag: ${{ steps.version.outputs.tag }}
+      hashes: ${{ steps.hashes.outputs.hashes }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,6 +81,12 @@ jobs:
           wheel=$(find dist -maxdepth 1 -name '*.whl' -print -quit)
           test -n "$wheel"
           python scripts/check_wheel_schemas.py --install-smoke "$wheel"
+
+      - name: Record the SHA256 of every distribution file
+        id: hashes
+        run: |
+          hashes=$(python3 -c 'import hashlib, json, pathlib; print(json.dumps({p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(pathlib.Path("dist").iterdir())}))')
+          echo "hashes=$hashes" >> "$GITHUB_OUTPUT"
 
       - name: Upload distribution artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -204,6 +211,22 @@ jobs:
           name: candidate-host-evidence
           path: test-results/candidate-host/
 
+  # Downstream verification of the exact build artifact (#698): the cookbook workflow checks the
+  # producer run's SHA, the file set and every SHA256, then runs its smoke and host lanes.
+  candidate-verify:
+    name: Verify exact candidate
+    needs: build
+    permissions:
+      contents: read
+    uses: yeongseon/azure-functions-cookbook-python/.github/workflows/release-verify.yml@88e3dcdd6283c72b33f8c2d80200421c8b4da475 # pin-exempt: toolkit cookbook verifier, pinned by commit
+    with:
+      package: azure-functions-validation
+      version: ${{ needs.build.outputs.version }}
+      mode: candidate
+      candidate_artifact: dist
+      candidate_hashes: ${{ needs.build.outputs.hashes }}
+      candidate_source_sha: ${{ github.sha }}
+
   azure-e2e:
     name: Azure release certification
     needs: build
@@ -251,7 +274,7 @@ jobs:
 
   publish:
     name: Publish to PyPI
-    needs: [build, lib-tests, cookbook-smoke, cookbook-host-smoke, azure-e2e, runtime-dependency-audit]
+    needs: [build, lib-tests, cookbook-smoke, cookbook-host-smoke, candidate-verify, azure-e2e, runtime-dependency-audit]
     runs-on: ubuntu-latest
     environment: production
     permissions:
@@ -262,6 +285,21 @@ jobs:
         with:
           name: dist
           path: dist
+
+      - name: Confirm the files are the ones that were verified
+        env:
+          EXPECTED_HASHES: ${{ needs.build.outputs.hashes }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib
+
+          actual = {
+              p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+              for p in pathlib.Path("dist").iterdir()
+          }
+          if actual != json.loads(os.environ["EXPECTED_HASHES"]):
+              raise SystemExit(f"distribution files differ from the verified build: {actual}")
+          PY
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1 # pin-exempt: PyPA official publisher (trusted-publisher OIDC); tracks release/v1 by design
@@ -290,7 +328,7 @@ jobs:
   # this run, and this job holds no token.
   report-unpublished:
     name: Report an unpublished release candidate
-    needs: [build, lib-tests, cookbook-smoke, cookbook-host-smoke, azure-e2e, runtime-dependency-audit, publish]
+    needs: [build, lib-tests, cookbook-smoke, cookbook-host-smoke, candidate-verify, azure-e2e, runtime-dependency-audit, publish]
     if: ${{ !cancelled() && needs.publish.result != 'success' }}
     runs-on: ubuntu-latest
     permissions: {}

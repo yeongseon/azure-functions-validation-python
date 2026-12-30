@@ -101,7 +101,7 @@ existing tag-specific verification and publication gates intact.
 The tag starts `publish.yml`. Everything else is automatic:
 
 ```
-build -> lib-tests -> cookbook-smoke -> cookbook-host-smoke -> azure-e2e -> publish
+build -> lib-tests, cookbook-smoke, cookbook-host-smoke, candidate-verify, azure-e2e, runtime audit -> publish
 ```
 
 | Tier | Catches |
@@ -110,6 +110,7 @@ build -> lib-tests -> cookbook-smoke -> cookbook-host-smoke -> azure-e2e -> publ
 | `lib-tests` | library unit regressions |
 | `cookbook-smoke` | downstream import/registration drift (0.21.0 class) |
 | `cookbook-host-smoke` | candidate wheel installs cleanly and a real `func` host + Azurite boots with it present, no cloud. NOTE: the cookbook HTTP examples do not import this package, so this is a host-boot smoke, **not** proof of this package's own runtime behavior (tracked separately) |
+| `candidate-verify` | the cookbook's reusable `release-verify.yml`, pinned by commit, checks this run's `dist` artifact (source SHA, file set, every SHA256) and runs its smoke and host lanes on that wheel. To retry it use **Re-run all jobs**: its internal artifact names include the run attempt |
 | `azure-e2e` | cloud-only drift — deploys to real Azure, runs the live e2e suite, uploads an `azure-cert` record |
 | `publish` | uploads the exact artifact `build` produced; it never rebuilds |
 

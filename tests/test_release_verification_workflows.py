@@ -158,6 +158,20 @@ def test_the_new_publish_jobs_gate_nothing_and_publish_keeps_every_gate() -> Non
     assert jobs["notify-cookbook"]["needs"] == ["build", "publish"]
 
 
+def test_publish_uploads_only_the_artifact_the_cookbook_verified() -> None:
+    jobs = load("publish.yml")["jobs"]
+    verify = jobs["candidate-verify"]
+    assert re.fullmatch(r".+/release-verify\.yml@[0-9a-f]{40}", verify["uses"])
+    assert verify["permissions"] == {"contents": "read"}
+    assert verify["with"]["candidate_artifact"] == "dist"
+    assert verify["with"]["candidate_hashes"] == "${{ needs.build.outputs.hashes }}"
+    assert verify["with"]["candidate_source_sha"] == "${{ github.sha }}"
+    assert "candidate-verify" in _needs(jobs["publish"])
+    check = jobs["publish"]["steps"][1]
+    assert check["env"] == {"EXPECTED_HASHES": "${{ needs.build.outputs.hashes }}"}
+    assert jobs["publish"]["steps"][2]["uses"].startswith("pypa/gh-action-pypi-publish@")
+
+
 def test_an_unpublished_candidate_is_reported_whenever_publish_did_not_succeed() -> None:
     job = load("publish.yml")["jobs"]["report-unpublished"]
     assert job["if"] == "${{ !cancelled() && needs.publish.result != 'success' }}"
