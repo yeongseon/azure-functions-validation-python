@@ -61,6 +61,9 @@ def handler(req: func.HttpRequest, body: CreateUserBody) -> dict[str, str]:
     return {"name": body.name}
 ```
 
+For validation involving multiple fields in a nested body model, see
+[Nested model validator](pydantic-behavior.md#nested-model-validator).
+
 ### Query only
 
 URL values arrive as strings. A normal Pydantic model parses them into typed
