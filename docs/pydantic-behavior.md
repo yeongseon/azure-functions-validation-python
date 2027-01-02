@@ -48,10 +48,72 @@ the inbound alias, and a nonnumeric postcode, produced HTTP `422`:
 ```
 
 This demonstrates field-level nested validation, not a cross-field validator.
-The focused nested `model_validator` HTTP walkthrough is reserved for an outside
-contributor in [#669](https://github.com/yeongseon/azure-functions-validation-python/issues/669).
-Until it lands, consult Pydantic's [model validator documentation](https://docs.pydantic.dev/latest/concepts/validators/#model-validators);
-do not assume a traceback or an unverified error location is returned to clients.
+
+## Nested model validator
+
+A nested model can also validate a relationship between fields. The following
+handler uses a Pydantic after-validator, which runs after its fields have been
+validated. The example below was executed against the source checkout
+(Validation **0.18.1**, Pydantic **2.14.4**, SDK **1.26.0**, Python **3.11**)
+using real SDK requests, without an Azure host.
+
+```python
+import json
+from typing import Self
+
+import azure.functions as func
+from pydantic import BaseModel, model_validator
+
+from azure_functions_validation import validate_http
+
+
+class TimeRange(BaseModel):
+    start: int
+    end: int
+
+    @model_validator(mode="after")
+    def check_order(self) -> Self:
+        if self.end <= self.start:
+            raise ValueError("end must be greater than start")
+        return self
+
+
+class Booking(BaseModel):
+    window: TimeRange
+
+
+@validate_http(body=Booking)
+def create_booking(req: func.HttpRequest, body: Booking) -> dict[str, int]:
+    return {"duration": body.window.end - body.window.start}
+
+
+def request(payload: dict[str, dict[str, int]]) -> func.HttpResponse:
+    return create_booking(
+        func.HttpRequest(
+            method="POST",
+            url="/api/booking",
+            body=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+    )
+```
+
+Calling `request({"window": {"start": 2, "end": 5}})` returned HTTP `200`:
+
+```json
+{"duration": 3}
+```
+
+Calling `request({"window": {"start": 5, "end": 2}})` returned HTTP `422`:
+
+```json
+{"detail": [{"loc": ["body", "window"], "msg": "Value error, end must be greater than start", "type": "value_error"}], "error_format_version": 1}
+```
+
+The error belongs to the nested model as a whole, not only to `start` or
+`end`. The decorator prefixes the Pydantic location with `body` and returns
+the standardized envelope, not a traceback. See Pydantic's
+[model validator documentation](https://docs.pydantic.dev/latest/concepts/validators/#model-validators).
 
 ## Strictness and unknown fields
 
